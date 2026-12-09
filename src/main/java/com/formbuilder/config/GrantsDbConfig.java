@@ -28,12 +28,12 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 @Configuration
 @EnableJpaRepositories(
-        basePackages = "com.formbuilder.repository.grants",
+        basePackages = "com.formbuilder.grants.repo",
         entityManagerFactoryRef = "grantsEntityManagerFactory",
         transactionManagerRef = "grantsTransactionManager")
 public class GrantsDbConfig {
 
-    public static final String ENTITY_PACKAGE = "com.formbuilder.model.grants";
+    public static final String ENTITY_PACKAGE = "com.formbuilder.grants.entity";
 
     @Bean
     @ConfigurationProperties("app.datasource.grants")
@@ -45,6 +45,10 @@ public class GrantsDbConfig {
     public DataSource grantsDataSource(@Qualifier("grantsDataSourceProperties") DataSourceProperties props) {
         HikariDataSource ds = props.initializeDataSourceBuilder().type(HikariDataSource.class).build();
         ds.setPoolName("grants-db-pool");
+        if (props.determineUrl() != null && props.determineUrl().startsWith("jdbc:postgresql")) {
+            // Lets string-typed properties bind to PostgreSQL enum columns created by Sequelize.
+            ds.addDataSourceProperty("stringtype", "unspecified");
+        }
         return ds;
     }
 

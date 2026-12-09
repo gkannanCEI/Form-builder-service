@@ -29,14 +29,14 @@ import org.springframework.transaction.PlatformTransactionManager;
  */
 @Configuration
 @EnableJpaRepositories(
-        basePackages = "com.formbuilder.repository.forms",
+        basePackages = "com.formbuilder.forms.repo",
         entityManagerFactoryRef = "formsEntityManagerFactory",
         transactionManagerRef = "formsTransactionManager")
 public class FormsDbConfig {
 
     private static final Logger log = LoggerFactory.getLogger(FormsDbConfig.class);
 
-    public static final String ENTITY_PACKAGE = "com.formbuilder.model.forms";
+    public static final String ENTITY_PACKAGE = "com.formbuilder.forms.entity";
 
     @Bean
     @Primary
@@ -50,6 +50,10 @@ public class FormsDbConfig {
     public DataSource formsDataSource(@Qualifier("formsDataSourceProperties") DataSourceProperties props) {
         HikariDataSource ds = props.initializeDataSourceBuilder().type(HikariDataSource.class).build();
         ds.setPoolName("forms-db-pool");
+        if (props.determineUrl() != null && props.determineUrl().startsWith("jdbc:postgresql")) {
+            // Lets string-typed properties bind to PostgreSQL enum columns created by Sequelize.
+            ds.addDataSourceProperty("stringtype", "unspecified");
+        }
         return ds;
     }
 
