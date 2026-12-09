@@ -387,7 +387,17 @@ public class FormGenerationService {
             out.add(so);
         }
         try {
-            return MAPPER.writeValueAsString(out);
+            // JSON.stringify(value, null, 2) style: "key": value
+            com.fasterxml.jackson.core.util.DefaultPrettyPrinter printer =
+                    new com.fasterxml.jackson.core.util.DefaultPrettyPrinter()
+                            .withSeparators(com.fasterxml.jackson.core.util.Separators.createDefaultInstance()
+                                    .withObjectFieldValueSpacing(
+                                            com.fasterxml.jackson.core.util.Separators.Spacing.AFTER));
+            com.fasterxml.jackson.core.util.DefaultIndenter indenter =
+                    new com.fasterxml.jackson.core.util.DefaultIndenter("  ", "\n");
+            printer.indentObjectsWith(indenter);
+            printer.indentArraysWith(indenter);
+            return MAPPER.writer(printer).writeValueAsString(out);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

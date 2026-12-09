@@ -226,6 +226,7 @@ public class FormService {
         return formRepository.save(form);
     }
 
+    @Transactional(transactionManager = "grantsTransactionManager")
     public void deleteForm(UUID formId, Long userId) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new NotFoundException("Form not found"));
@@ -355,6 +356,7 @@ public class FormService {
         return sectionRepository.save(section);
     }
 
+    @Transactional(transactionManager = "grantsTransactionManager")
     public Field addField(UUID sectionId, Long userId, Map<String, Object> body) {
         Section section = sectionRepository.findById(sectionId)
                 .orElseThrow(() -> new NotFoundException("Section not found"));

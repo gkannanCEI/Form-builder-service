@@ -117,6 +117,12 @@ public class FormStructureSyncService {
             section.setForm(formRef);
 
             section = sectionRepository.save(section);
+            if (section.getId() != null && !section.getId().equals(sectionUuid)) {
+                sectionUuid = section.getId();
+                if (originalIdStr != null) {
+                    idMap.put(originalIdStr, sectionUuid.toString());
+                }
+            }
 
             List<Map<String, Object>> updatedFields = new ArrayList<>();
             Object rawFields = s.get("fields");
@@ -168,7 +174,14 @@ public class FormStructureSyncService {
                     boolean isSupplement = Boolean.TRUE.equals(f.get("isSupplement"));
                     field.setIsSupplement(isSupplement);
 
-                    fieldRepository.save(field);
+                    Field savedField = fieldRepository.save(field);
+                    // merge() may assign a different id than the pre-set one: keep the structure in sync with the DB row
+                    if (savedField != null && savedField.getId() != null && !savedField.getId().equals(fieldUuid)) {
+                        fieldUuid = savedField.getId();
+                        if (originalFieldId != null) {
+                            idMap.put(originalFieldId, fieldUuid.toString());
+                        }
+                    }
 
                     Map<String, Object> fUpdated = new HashMap<>(f);
                     fUpdated.put("id", fieldUuid.toString());

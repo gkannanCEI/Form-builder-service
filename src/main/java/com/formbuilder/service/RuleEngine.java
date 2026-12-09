@@ -364,7 +364,9 @@ public class RuleEngine {
         if (!isFieldVisible(field, formData)) return null;
 
         // 1. Required check depending on type
-        boolean isValueEmpty = !isTruthy(value) || jsString(value).strip().isEmpty();
+        // A numeric 0 is a real value for number fields (it must still be range-checked).
+        boolean isValueEmpty = (!isTruthy(value) && !(value != null && value.isNumber()))
+                || jsString(value).strip().isEmpty();
         JsonNode parsedEmailConfirm = null;
         JsonNode parsedPasswordConfirm = null;
         List<JsonNode> parsedFiles = new ArrayList<>();

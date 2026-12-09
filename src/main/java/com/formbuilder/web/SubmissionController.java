@@ -61,7 +61,7 @@ public class SubmissionController {
     public ResponseEntity<byte[]> export(@PathVariable("formId") UUID formId, CurrentUser user) throws Exception {
         SubmissionExportService.ExportResult result = submissionService.exportSubmissions(formId, user.id());
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, "application/zip")
+                .contentType(org.springframework.http.MediaType.parseMediaType("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + result.fileName() + "\"")
                 .body(result.bytes());
     }

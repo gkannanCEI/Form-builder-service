@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
  * Errors are rendered as <code>{ "error": "..." }</code> like the Express controllers.
  */
 @RestController
-@RequestMapping("/api/ai")
+@RequestMapping(value = "/api/ai", produces = "application/json;charset=UTF-8")
 public class AiController {
 
     private static final Logger log = LoggerFactory.getLogger(AiController.class);
