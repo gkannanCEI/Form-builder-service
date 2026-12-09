@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -30,7 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
  * POST / is optionally authenticated; the list and export endpoints require a JWT.
  */
 @RestController
-@RequestMapping("/api/submissions")
 public class SubmissionController {
 
     private static final Logger log = LoggerFactory.getLogger(SubmissionController.class);
@@ -42,7 +40,7 @@ public class SubmissionController {
     }
 
     /** POST /api/submissions (optional auth). */
-    @PostMapping({"", "/"})
+    @PostMapping({"/api/submissions", "/api/submissions/"})
     public ResponseEntity<Submission> submit(Optional<CurrentUser> user,
                                              @RequestBody(required = false) JsonNode body) {
         Long userId = user.map(CurrentUser::id).orElse(null);
@@ -51,13 +49,13 @@ public class SubmissionController {
     }
 
     /** GET /api/submissions/:formId (auth, form owner only). */
-    @GetMapping("/{formId}")
+    @GetMapping("/api/submissions/{formId}")
     public ResponseEntity<List<Submission>> list(@PathVariable("formId") UUID formId, CurrentUser user) {
         return ResponseEntity.ok(submissionService.getSubmissions(formId, user.id()));
     }
 
     /** GET /api/submissions/export/:formId (auth, form owner only): ZIP with xlsx + uploaded files. */
-    @GetMapping("/export/{formId}")
+    @GetMapping("/api/submissions/export/{formId}")
     public ResponseEntity<byte[]> export(@PathVariable("formId") UUID formId, CurrentUser user) throws Exception {
         SubmissionExportService.ExportResult result = submissionService.exportSubmissions(formId, user.id());
         return ResponseEntity.ok()
