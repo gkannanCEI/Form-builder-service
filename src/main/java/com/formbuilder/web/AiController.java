@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
  * Errors are rendered as <code>{ "error": "..." }</code> like the Express controllers.
  */
 @RestController
+@RequestMapping("/api/ai")
 public class AiController {
 
     private static final Logger log = LoggerFactory.getLogger(AiController.class);
@@ -51,47 +53,47 @@ public class AiController {
     }
 
     /** POST /api/ai/start */
-    @PostMapping("/api/ai/start")
+    @PostMapping("/start")
     public ResponseEntity<Object> start(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("AI Ingestion Error", "An error occurred while starting the form creation",
                 () -> aiService.startIngestion(user.id(), body));
     }
 
     /** POST /api/ai/clarify */
-    @PostMapping("/api/ai/clarify")
+    @PostMapping("/clarify")
     public ResponseEntity<Object> clarify(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("AI Clarify Error", "An error occurred during clarification",
                 () -> aiService.clarify(user.id(), body));
     }
 
     /** POST /api/ai/outline */
-    @PostMapping("/api/ai/outline")
+    @PostMapping("/outline")
     public ResponseEntity<Object> outline(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("AI Outline Error", "An error occurred while generating the outline",
                 () -> aiService.generateOutline(user.id(), body));
     }
 
     /** POST /api/ai/generate */
-    @PostMapping("/api/ai/generate")
+    @PostMapping("/generate")
     public ResponseEntity<Object> generate(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("AI Generation Error", "An error occurred", () -> aiService.generateForm(user.id(), body));
     }
 
     /** POST /api/ai/fill */
-    @PostMapping("/api/ai/fill")
+    @PostMapping("/fill")
     public ResponseEntity<Object> fill(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("Auto-fill Error", "An error occurred", () -> aiService.autoFill(user.id(), body));
     }
 
     /** POST /api/ai/chat */
-    @PostMapping("/api/ai/chat")
+    @PostMapping("/chat")
     public ResponseEntity<Object> chat(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("AI Chat Error", "An error occurred while processing your request",
                 () -> aiService.chat(user.id(), body));
     }
 
     /** POST /api/ai/chat-with-doc (multipart field "document") */
-    @PostMapping("/api/ai/chat-with-doc")
+    @PostMapping("/chat-with-doc")
     public ResponseEntity<Object> chatWithDoc(CurrentUser user,
                                               @RequestParam Map<String, String> params,
                                               @RequestParam(value = "document", required = false) MultipartFile document) {
@@ -104,19 +106,19 @@ public class AiController {
     }
 
     /** POST /api/ai/suggest-field */
-    @PostMapping("/api/ai/suggest-field")
+    @PostMapping("/suggest-field")
     public ResponseEntity<Object> suggestField(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("Field Suggestion Error", "An error occurred", () -> aiService.suggestField(body));
     }
 
     /** POST /api/ai/filler-chat */
-    @PostMapping("/api/ai/filler-chat")
+    @PostMapping("/filler-chat")
     public ResponseEntity<Object> fillerChat(CurrentUser user, @RequestBody(required = false) JsonNode body) {
         return run("Filler Chat Error", "An error occurred", () -> aiService.fillerChat(user.id(), body));
     }
 
     /** POST /api/ai/filler-chat-with-doc (multipart field "document") */
-    @PostMapping("/api/ai/filler-chat-with-doc")
+    @PostMapping("/filler-chat-with-doc")
     public ResponseEntity<Object> fillerChatWithDoc(CurrentUser user,
                                                     @RequestParam Map<String, String> params,
                                                     @RequestParam(value = "document", required = false) MultipartFile document) {
