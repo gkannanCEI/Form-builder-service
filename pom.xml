@@ -128,9 +128,6 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <useTestClasspath>true</useTestClasspath>
-                    <additionalClasspathElements>
-                        <additionalClasspathElement>${project.build.testOutputDirectory}</additionalClasspathElement>
-                    </additionalClasspathElements>
                 </configuration>
             </plugin>
         </plugins>
