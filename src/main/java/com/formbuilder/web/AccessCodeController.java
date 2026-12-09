@@ -30,12 +30,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Access codes: generation (form owner only) and public validation. */
 @RestController
-@RequestMapping("/api/access-codes")
 public class AccessCodeController {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -54,7 +52,7 @@ public class AccessCodeController {
     }
 
     /** POST /api/access-codes (authenticated). */
-    @PostMapping
+    @PostMapping("/api/access-codes")
     public ResponseEntity<?> generate(CurrentUser user, @RequestBody(required = false) Map<String, Object> body) {
         try {
             Object rawFormId = body == null ? null : body.get("formId");
@@ -85,7 +83,7 @@ public class AccessCodeController {
     }
 
     /** GET /api/access-codes/{code} (public). */
-    @GetMapping("/{code}")
+    @GetMapping("/api/access-codes/{code}")
     public ResponseEntity<?> validate(@PathVariable("code") String code) {
         try {
             Optional<AccessCode> found = accessCodes.findByCode(code);

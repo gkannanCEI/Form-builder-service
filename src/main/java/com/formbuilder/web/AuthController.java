@@ -14,12 +14,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Registration and login against the shared <code>grants-dpp</code> users table. */
 @RestController
-@RequestMapping("/api/auth")
 public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
@@ -35,7 +33,7 @@ public class AuthController {
     }
 
     /** POST /api/auth/register. Both password and password_hash receive the same bcrypt hash. */
-    @PostMapping("/register")
+    @PostMapping("/api/auth/register")
     public ResponseEntity<Map<String, Object>> register(@RequestBody(required = false) Map<String, Object> body) {
         try {
             String username = text(body, "username");
@@ -80,7 +78,7 @@ public class AuthController {
     }
 
     /** POST /api/auth/login. Checks password_hash first, falling back to password. */
-    @PostMapping("/login")
+    @PostMapping("/api/auth/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody(required = false) Map<String, Object> body) {
         try {
             String email = text(body, "email");
