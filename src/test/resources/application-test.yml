@@ -1,0 +1,28 @@
+spring:
+  jackson:
+    time-zone: UTC
+
+app:
+  uploads-dir: target/test-uploads
+  datasource:
+    forms:
+      url: jdbc:h2:mem:forms_db;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+      username: sa
+      password: ''
+      driver-class-name: org.h2.Driver
+    grants:
+      url: jdbc:h2:mem:grants_dpp;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+      username: sa
+      password: ''
+      driver-class-name: org.h2.Driver
+  jpa:
+    forms:
+      ddl-auto: update
+    grants:
+      ddl-auto: none
+  jwt:
+    secret: test-secret-test-secret-test-secret-123456
+  gemini:
+    api-key: test-key
+  milvus:
+    enabled: false
