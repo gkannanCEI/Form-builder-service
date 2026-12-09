@@ -125,7 +125,7 @@ public class MilvusVectorStore implements VectorStore {
             check(response, "search");
 
             SearchResultsWrapper wrapper = new SearchResultsWrapper(response.getData().getResults());
-            List<SearchResultsWrapper.IdScore> scores = wrapper.getIDScore(0);
+            List<SearchResultsWrapper.IDScore> scores = wrapper.getIDScore(0);
             List<?> contents = wrapper.getFieldData("content", 0);
             List<?> metadata = wrapper.getFieldData("metadata", 0);
             List<?> kbIds = wrapper.getFieldData("kb_id", 0);
