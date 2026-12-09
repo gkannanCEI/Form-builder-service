@@ -86,9 +86,6 @@ public class SubmissionExportService {
             zip.closeEntry();
 
             Set<String> addedFiles = new HashSet<>();
-            System.err.println("DIAGX fields=" + allFields.size() + " subs=" + submissions.size() + " dir=" + submissionsDir
-                    + " data=" + (submissions.isEmpty() ? null : submissions.get(0).getData()) + " ids="
-                    + allFields.stream().map(f -> f.getId().toString()).toList());
             for (Submission sub : submissions) {
                 Map<String, Object> data = sub.getData() == null ? Map.of() : sub.getData();
                 for (Field field : allFields) {
