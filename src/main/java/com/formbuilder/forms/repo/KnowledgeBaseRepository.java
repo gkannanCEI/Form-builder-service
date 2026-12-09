@@ -8,4 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface KnowledgeBaseRepository extends JpaRepository<KnowledgeBase, UUID> {
 
     List<KnowledgeBase> findByUserId(Long userId);
+
+    List<KnowledgeBase> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    java.util.Optional<KnowledgeBase> findByIdAndUserId(UUID id, Long userId);
 }
