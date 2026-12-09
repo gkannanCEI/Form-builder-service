@@ -1,4 +1,4 @@
 {
   "archetype": "web_service",
-  "smokeCommand": "mvn spring-boot:run -Dspring-boot.run.profiles=test -Dspring-boot.run.useTestClasspath=true"
+  "smokeCommand": "mvn spring-boot:run -Dspring-boot.run.profiles=test -Dspring-boot.run.useTestClasspath=true -Dspring-boot.run.directories=target/test-classes"
 }
