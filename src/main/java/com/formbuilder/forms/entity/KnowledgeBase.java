@@ -24,7 +24,7 @@ public class KnowledgeBase {
     @Column(name = "key", nullable = false)
     private String key;
 
-    @Column(name = "value", nullable = false, columnDefinition = "text")
+    @Column(name = "value", nullable = false, length = org.hibernate.Length.LONG32)
     private String value;
 
     /** References grants-dpp.users.id (BIGINT); application-level reference only. */

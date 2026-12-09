@@ -204,6 +204,25 @@ public class GmsSyncService {
         return new GmsSyncSummary(pagesCreated, pagesReused, questionsCreated, questionsReused, placementsCreated, warnings);
     }
 
+    /** Executes an INSERT and returns the generated "id" key (portable across PostgreSQL and H2). */
+    private Long insertReturningId(String sql, Object... args) {
+        org.springframework.jdbc.support.GeneratedKeyHolder keyHolder = new org.springframework.jdbc.support.GeneratedKeyHolder();
+        jdbcTemplate.update(con -> {
+            java.sql.PreparedStatement ps = con.prepareStatement(sql, new String[] {"id"});
+            new org.springframework.jdbc.core.ArgumentPreparedStatementSetter(args).setValues(ps);
+            return ps;
+        }, keyHolder);
+        Map<String, Object> keys = keyHolder.getKeys();
+        Object key = null;
+        if (keys != null) {
+            key = keys.get("id");
+            if (key == null && keys.size() >= 1) {
+                key = keys.values().iterator().next();
+            }
+        }
+        return key instanceof Number n ? n.longValue() : null;
+    }
+
     private record PageResult(long pageId, boolean created) {}
 
     private PageResult findOrCreatePage(String path, String pageName) {
@@ -216,10 +235,9 @@ public class GmsSyncService {
             return new PageResult(rows.get(0), false);
         }
 
-        Long insertedId = jdbcTemplate.queryForObject(
+        Long insertedId = insertReturningId(
                 "INSERT INTO gms_page (page_name, path, active, created_at, updated_at) " +
-                        "VALUES (?, ?, true, NOW(), NOW()) RETURNING id",
-                Long.class,
+                        "VALUES (?, ?, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 pageName, path
         );
         return new PageResult(insertedId != null ? insertedId : 0L, true);
@@ -246,10 +264,9 @@ public class GmsSyncService {
             return rows.get(0);
         }
 
-        Long insertedId = jdbcTemplate.queryForObject(
+        Long insertedId = insertReturningId(
                 "INSERT INTO gms_round_page (program_round_id, round_id, page_id, display_order, active) " +
-                        "VALUES (?, ?, ?, 0, true) RETURNING id",
-                Long.class,
+                        "VALUES (?, ?, ?, 0, true)",
                 programRoundId, programRoundId, pageId
         );
         return insertedId != null ? insertedId : 0L;
@@ -284,10 +301,9 @@ public class GmsSyncService {
             Object fId = field.get("id");
             String externalId = fId != null ? fId.toString() : null;
 
-            Long inserted = jdbcTemplate.queryForObject(
+            Long inserted = insertReturningId(
                     "INSERT INTO gms_question (question_type, label, required, target_table, target_column, external_id, active, created_at, updated_at) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, true, NOW(), NOW()) RETURNING id",
-                    Long.class,
+                            "VALUES (?, ?, ?, ?, ?, ?, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                     questionType, label, req, TARGET_TABLE, TARGET_COLUMN, externalId
             );
             questionId = inserted != null ? inserted : 0L;

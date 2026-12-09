@@ -37,7 +37,7 @@ public class Form {
     @Column(name = "title", nullable = false)
     private String title;
 
-    @Column(name = "description", columnDefinition = "text")
+    @Column(name = "description", length = org.hibernate.Length.LONG32)
     private String description;
 
     /** JSONB, default <code>{ sections: [] }</code>. */
