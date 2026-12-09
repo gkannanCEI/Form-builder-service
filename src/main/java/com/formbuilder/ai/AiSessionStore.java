@@ -82,6 +82,19 @@ public class AiSessionStore {
         return session;
     }
 
+    /** New session id (the <code>Date.now().toString()</code> of the Node app), unique within the store. */
+    public String newSessionId() {
+        long candidate = System.currentTimeMillis();
+        while (sessions.containsKey(String.valueOf(candidate))) {
+            candidate++;
+        }
+        return String.valueOf(candidate);
+    }
+
+    public void put(String id, Session session) {
+        sessions.put(id, session);
+    }
+
     public Optional<Session> find(String id) {
         return id == null ? Optional.empty() : Optional.ofNullable(sessions.get(id));
     }

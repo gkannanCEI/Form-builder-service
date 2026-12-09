@@ -7,9 +7,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.formbuilder.ai.ChatModelClient.ChatRequest;
-import com.formbuilder.ai.ChatModelClient.ChatResponse;
+import com.formbuilder.ai.ChatModelClient.ChatResult;
 import com.formbuilder.ai.ChatModelClient.ImagePart;
 import com.formbuilder.ai.ChatModelClient.ToolCall;
+import com.formbuilder.ai.ChatModelClient.ToolSpec;
 import com.formbuilder.grants.entity.Form;
 import com.formbuilder.grants.repo.FormRepository;
 import com.formbuilder.service.DocumentTextExtractor;
@@ -83,7 +84,6 @@ public class AiService {
     }
 
     private final ChatModelClient model;
-    private final FormTools tools;
     private final FormGenerationService generation;
     private final VectorStore vectors;
     private final DocumentTextExtractor extractor;
@@ -92,11 +92,10 @@ public class AiService {
     private final FormStructureSyncService syncService;
     private final ObjectMapper mapper;
 
-    public AiService(ChatModelClient model, FormTools tools, FormGenerationService generation, VectorStore vectors,
+    public AiService(ChatModelClient model, FormGenerationService generation, VectorStore vectors,
                      DocumentTextExtractor extractor, AiSessionStore sessions, FormRepository formRepository,
                      FormStructureSyncService syncService, ObjectMapper mapper) {
         this.model = model;
-        this.tools = tools;
         this.generation = generation;
         this.vectors = vectors;
         this.extractor = extractor;
@@ -122,7 +121,7 @@ public class AiService {
                 + "Based on the user's input: \"" + input + "\", analyze the requirements and ask 2-3 clarifying questions to understand the required sections and fields better. \n"
                 + "Incorporate any relevant details from the knowledge base provided above if they apply to the form being created.";
 
-        ChatResponse response = model.chat(ChatRequest.text(systemPrompt, 0.7));
+        ChatResult response = model.chat(ChatRequest.text(null, systemPrompt, 0.7));
 
         AiSessionStore.Session session = new AiSessionStore.Session(userId);
         session.add("system", systemPrompt);
@@ -146,7 +145,7 @@ public class AiService {
 
         String fullPrompt = conversationHistory(session) + "\n\nUser: " + input
                 + "\n\nProvide a helpful response to continue the form creation process.";
-        ChatResponse response = model.chat(ChatRequest.text(fullPrompt, 0.7));
+        ChatResult response = model.chat(ChatRequest.text(null, fullPrompt, 0.7));
 
         session.add("user", input);
         session.add("assistant", response.content());
@@ -173,7 +172,7 @@ public class AiService {
                 + "{\n  \"title\": \"Form Title\",\n  \"description\": \"Brief description of the form\",\n  \"sections\": [\n"
                 + "    { \"title\": \"Section Title\", \"purpose\": \"Brief purpose of this section\" }\n  ]\n}";
 
-        ChatResponse response = model.chat(ChatRequest.text(prompt, 0.3));
+        ChatResult response = model.chat(ChatRequest.text(null, prompt, 0.3));
 
         JsonNode parsed;
         try {
@@ -224,7 +223,7 @@ public class AiService {
         String sessionId = textOrNull(get(body, "sessionId"));
         AiSessionStore.Session session = requireSession(sessionId, userId);
         JsonNode approved = get(body, "approvedOutline");
-        JsonNode outline = truthy(approved) ? approved : session.outline();
+        JsonNode outline = truthy(approved) ? approved : session.getOutline();
 
         String prompt = "Based on the conversation and the approved outline below, generate the full form structure in JSON format.\n\n"
                 + "Approved Outline:\n" + (outline == null ? "undefined" : json(outline)) + "\n\n"
@@ -240,7 +239,7 @@ public class AiService {
                 + "          \"required\": true/false,\n          \"options\": [] (only for select/checkbox)\n        }\n      ]\n    }\n  ]\n}\n\n"
                 + "Return ONLY the JSON.";
 
-        ChatResponse response = model.chat(ChatRequest.text(prompt, 0.2));
+        ChatResult response = model.chat(ChatRequest.text(null, prompt, 0.2));
 
         JsonNode raw;
         try {
@@ -262,7 +261,7 @@ public class AiService {
         form.setTitle(normalized.title());
         form.setDescription(normalized.description());
         form.setStructure(structure);
-        form.setCreatorId(session.userId());
+        form.setCreatorId(session.getUserId());
         form = formRepository.save(form);
 
         FormStructureSyncService.SyncedResult synced = syncService.syncFormStructure(form.getId(), structure,
@@ -323,7 +322,7 @@ public class AiService {
                 + "    If a value is not found for a field ID, omit it from the object.\n"
                 + "    Return ONLY the JSON.";
 
-        ChatResponse response = model.chat(ChatRequest.text(prompt, 0.7));
+        ChatResult response = model.chat(ChatRequest.text(null, prompt, 0.7));
 
         JsonNode results;
         try {
@@ -353,7 +352,7 @@ public class AiService {
 
         String fieldInfo = truthy(currentField)
                 ? "\nFocused field: \"" + str(get(currentField, "label")) + "\" (" + str(get(currentField, "type")) + ")." : "";
-        List<VectorStore.SearchHit> kbResults = vectors.search(input, session.userId(), 3);
+        List<VectorStore.SearchHit> kbResults = vectors.search(input, session.getUserId(), 3);
         String kbContext = kbResults.isEmpty() ? ""
                 : "\nKnowledge base context:\n" + kbResults.stream().map(VectorStore.SearchHit::content).collect(Collectors.joining("\n"));
         String history = chatHistory(session);
@@ -409,8 +408,8 @@ public class AiService {
                     classificationError.getMessage());
         }
 
-        ChatResponse response = model.chat(new ChatRequest(systemPrompt, input, List.of(), tools.allFormTools(), 0.7));
-        List<ObjectNode> actions = tools.executeToolCalls(response.toolCalls());
+        ChatResult response = model.chat(new ChatRequest(systemPrompt, input, List.of(), FormTools.ALL_FORM_TOOLS, 0.7));
+        List<ObjectNode> actions = FormTools.executeToolCalls(response.toolCalls());
 
         String content = response.content().strip();
         String message = !content.isEmpty() ? content
@@ -465,7 +464,7 @@ public class AiService {
         if (!standaloneImage) {
             try {
                 String q = !input.isEmpty() ? input : docText.substring(0, Math.min(500, docText.length()));
-                List<VectorStore.SearchHit> kb = vectors.search(q, session.userId(), 3);
+                List<VectorStore.SearchHit> kb = vectors.search(q, session.getUserId(), 3);
                 kbContext = kb.isEmpty() ? ""
                         : "\nKnowledge base:\n" + kb.stream().map(VectorStore.SearchHit::content).collect(Collectors.joining("\n"));
             } catch (Exception err) {
@@ -538,15 +537,15 @@ public class AiService {
                 + "- Use add_page_rule to add a cross-field check enforced before advancing to the next section.\n"
                 + "- After calling tools, reply with a brief confirmation.";
 
-        ChatResponse response;
+        ChatResult response;
         if (!docImages.isEmpty()) {
             response = model.chat(new ChatRequest(null, systemPrompt + "\n\n" + userMessage, toImageParts(docImages),
-                    tools.allFormTools(), 0.7));
+                    FormTools.ALL_FORM_TOOLS, 0.7));
         } else {
-            response = model.chat(new ChatRequest(systemPrompt, userMessage, List.of(), tools.allFormTools(), 0.7));
+            response = model.chat(new ChatRequest(systemPrompt, userMessage, List.of(), FormTools.ALL_FORM_TOOLS, 0.7));
         }
 
-        List<ObjectNode> actions = tools.executeToolCalls(response.toolCalls());
+        List<ObjectNode> actions = FormTools.executeToolCalls(response.toolCalls());
         String content = response.content().strip();
         String message = !content.isEmpty() ? content
                 : !actions.isEmpty() ? "Applied " + actions.size() + " change(s) from \"" + file.name() + "\"."
@@ -576,7 +575,7 @@ public class AiService {
                 + "        \"message\": \"error message if validation fails\",\n        \"min\": number or null,\n        \"max\": number or null\n      },\n"
                 + "      \"reasoning\": \"brief explanation of why these were suggested\"\n    }\n\n    Return ONLY the JSON.";
 
-        ChatResponse response = model.chat(ChatRequest.text(prompt, 0.7));
+        ChatResult response = model.chat(ChatRequest.text(null, prompt, 0.7));
 
         JsonNode parsed;
         try {
@@ -617,7 +616,7 @@ public class AiService {
                 ? "\nPRIMARY USER DATA (Use this as the FIRST source of information):\n" + pretty(primaryData)
                 + "\n\nIMPORTANT: Always prioritize filling fields from the PRIMARY USER DATA above.\n" : "";
 
-        List<ObjectNode> toolDefs = useKnowledgeBase ? tools.kbSearchTool() : List.of();
+        List<ToolSpec> toolDefs = useKnowledgeBase ? List.of(FormTools.KB_SEARCH_TOOL) : List.of();
 
         String prompt;
         if (initialGreeting) {
@@ -665,13 +664,13 @@ public class AiService {
                     + "Example:\n{\n  \"message\": \"Got it! I've noted your name as John Doe. Now, what's your email address?\",\n  \"fills\": {\n    \"Full Name\": { \"value\": \"John Doe\", \"source\": \"user\" }\n  },\n  \"nextQuestion\": true\n}";
         }
 
-        ChatResponse response = model.chat(new ChatRequest(null, prompt, List.of(), toolDefs, 0.7));
+        ChatResult response = model.chat(new ChatRequest(null, prompt, List.of(), toolDefs, 0.7));
 
         // Tool calls (knowledge base search) are executed, then the model is invoked again with the results.
         StringBuilder toolResults = new StringBuilder();
         for (ToolCall call : response.toolCalls()) {
             if (FormTools.KB_SEARCH_TOOL_NAME.equals(call.name())) {
-                toolResults.append('\n').append(tools.searchKnowledgeBase(call.args(), userId)).append('\n');
+                toolResults.append('\n').append(FormTools.searchKnowledgeBase(vectors, call.args(), userId)).append('\n');
             }
         }
 
@@ -680,7 +679,7 @@ public class AiService {
         if (toolResults.length() > 0) {
             String followUp = prompt + "\n\nTool search results:\n" + toolResults
                     + "\n\nBased on the tool results above, now provide your response with the fills and message.";
-            ChatResponse finalResponse = model.chat(new ChatRequest(null, followUp, List.of(), toolDefs, 0.7));
+            ChatResult finalResponse = model.chat(new ChatRequest(null, followUp, List.of(), toolDefs, 0.7));
             parsed = parseOrEmpty(finalResponse.content(), "Filler Chat (tool follow-up)");
             defaultSource = "kb";
         } else {
@@ -782,7 +781,7 @@ public class AiService {
                 + "Example:\n{\n  \"message\": \"I found your name in your profile and your email in the document! Now, what's your phone number?\",\n  \"fills\": {\n"
                 + "    \"Full Name\": { \"value\": \"Jane Doe\", \"source\": \"primary\" },\n    \"Email\": { \"value\": \"[REDACTED_EMAIL]\", \"source\": \"document\" }\n  },\n  \"nextQuestion\": true\n}";
 
-        ChatResponse response = model.chat(new ChatRequest(null, prompt, toImageParts(docImages), List.of(), 0.7));
+        ChatResult response = model.chat(new ChatRequest(null, prompt, toImageParts(docImages), List.of(), 0.7));
 
         JsonNode parsed = parseOrEmpty(response.content(), "Filler Chat With Document");
         ObjectNode fills = normalizeFills(get(parsed, "fills"), "document");
@@ -866,7 +865,7 @@ public class AiService {
                 }
                 request = new ChatRequest(null, text, images, List.of(), temperature);
             } else {
-                request = ChatRequest.text(content.asText(), temperature);
+                request = ChatRequest.text(null, content.asText(), temperature);
             }
             return model.chat(request).content();
         };
@@ -995,9 +994,9 @@ public class AiService {
     // ───────────────────────────────────────────────────────────── Generic helpers
 
     private AiSessionStore.Session requireSession(String sessionId, Long userId) {
-        AiSessionStore.Session session = sessions.find(sessionId, userId);
-        if (session == null) throw new AiException(404, "Session not found");
-        return session;
+        return sessions.find(sessionId)
+                .filter(s -> s.getUserId() != null && s.getUserId().equals(userId))
+                .orElseThrow(() -> new AiException(404, "Session not found"));
     }
 
     private static String conversationHistory(AiSessionStore.Session session) {
