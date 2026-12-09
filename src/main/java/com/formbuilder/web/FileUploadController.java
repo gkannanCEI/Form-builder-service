@@ -34,12 +34,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /** Form-submission file upload (authenticated). Files are stored under uploads/submissions. */
 @RestController
+@RequestMapping("/api/files")
 public class FileUploadController {
 
     private static final Logger log = LoggerFactory.getLogger(FileUploadController.class);
@@ -61,7 +63,7 @@ public class FileUploadController {
     }
 
     /** POST /api/files/upload (multipart field "file"; optional query params fieldId and userId). */
-    @PostMapping("/api/files/upload")
+    @PostMapping("/upload")
     public ResponseEntity<Map<String, Object>> upload(
             CurrentUser user,
             @RequestParam(value = "file", required = false) MultipartFile file,
