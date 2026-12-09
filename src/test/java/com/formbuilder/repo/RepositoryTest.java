@@ -74,9 +74,7 @@ class RepositoryTest {
     void createGrantsSchema() {
         // grants-dpp is never auto-altered by the application; the test creates the mapped tables
         // in the in-memory database only.
-        if (GRANTS_SCHEMA_READY.compareAndSet(false, true)) {
-            grantsEmf.unwrap(SessionFactory.class).getSchemaManager().exportMappedObjects(true);
-        }
+        com.formbuilder.GrantsTestSchema.ensure(grantsEmf);
     }
 
     @Test

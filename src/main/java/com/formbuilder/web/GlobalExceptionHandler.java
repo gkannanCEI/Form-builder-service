@@ -60,6 +60,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(statusCode).headers(headers).body(errorBody(message));
     }
 
+    /** Missing token (401) / invalid token (400), rendered as <code>{ "message": ... }</code> like authMiddleware. */
+    @ExceptionHandler(com.formbuilder.security.CurrentUser.AuthException.class)
+    public ResponseEntity<Object> handleAuth(com.formbuilder.security.CurrentUser.AuthException ex) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).body(body);
+    }
+
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolation(ConstraintViolationException ex) {
         return ResponseEntity.badRequest().body(errorBody(ex.getMessage()));
