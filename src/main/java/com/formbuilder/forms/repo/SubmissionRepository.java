@@ -10,6 +10,8 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
 
     List<Submission> findByFormId(UUID formId);
 
+    List<Submission> findByFormIdOrderByCreatedAtDesc(UUID formId);
+
     List<Submission> findByFormIdIn(Collection<UUID> formIds);
 
     List<Submission> findByUserId(Long userId);
