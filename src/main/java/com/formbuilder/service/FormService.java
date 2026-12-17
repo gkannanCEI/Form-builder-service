@@ -1,8 +1,6 @@
 package com.formbuilder.service;
 
-import com.formbuilder.forms.entity.AccessCode;
 import com.formbuilder.forms.entity.Submission;
-import com.formbuilder.forms.repo.AccessCodeRepository;
 import com.formbuilder.forms.repo.SubmissionRepository;
 import com.formbuilder.grants.entity.Field;
 import com.formbuilder.grants.entity.Form;
@@ -10,11 +8,8 @@ import com.formbuilder.grants.entity.Section;
 import com.formbuilder.grants.repo.FieldRepository;
 import com.formbuilder.grants.repo.FormRepository;
 import com.formbuilder.grants.repo.SectionRepository;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,12 +27,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class FormService {
 
     private static final Logger log = LoggerFactory.getLogger(FormService.class);
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final FormRepository formRepository;
     private final SectionRepository sectionRepository;
     private final FieldRepository fieldRepository;
-    private final AccessCodeRepository accessCodeRepository;
     private final SubmissionRepository submissionRepository;
     private final FormStructureSyncService structureSyncService;
     private final GmsSyncService gmsSyncService;
@@ -46,7 +39,6 @@ public class FormService {
     public FormService(FormRepository formRepository,
                        SectionRepository sectionRepository,
                        FieldRepository fieldRepository,
-                       AccessCodeRepository accessCodeRepository,
                        SubmissionRepository submissionRepository,
                        FormStructureSyncService structureSyncService,
                        GmsSyncService gmsSyncService,
@@ -54,7 +46,6 @@ public class FormService {
         this.formRepository = formRepository;
         this.sectionRepository = sectionRepository;
         this.fieldRepository = fieldRepository;
-        this.accessCodeRepository = accessCodeRepository;
         this.submissionRepository = submissionRepository;
         this.structureSyncService = structureSyncService;
         this.gmsSyncService = gmsSyncService;
@@ -126,16 +117,6 @@ public class FormService {
 
         List<Long> formIds = forms.stream().map(Form::getId).toList();
 
-        // Cross-DB manual queries for AccessCodes and Submissions (forms_db)
-        List<AccessCode> codes = accessCodeRepository.findAll();
-        Map<Long, List<Map<String, Object>>> codesByForm = new LinkedHashMap<>();
-        for (AccessCode ac : codes) {
-            if (formIds.contains(ac.getFormId())) {
-                codesByForm.computeIfAbsent(ac.getFormId(), k -> new ArrayList<>())
-                        .add(Map.of("code", ac.getCode(), "expiresAt", ac.getExpiresAt() != null ? ac.getExpiresAt() : ""));
-            }
-        }
-
         List<Submission> subs = submissionRepository.findByFormIdIn(formIds);
         Map<Long, Long> countByForm = new LinkedHashMap<>();
         for (Submission sub : subs) {
@@ -145,7 +126,6 @@ public class FormService {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Form f : forms) {
             Map<String, Object> formMap = formToMap(f);
-            formMap.put("AccessCodes", codesByForm.getOrDefault(f.getId(), List.of()));
             formMap.put("submissionCount", countByForm.getOrDefault(f.getId(), 0L));
             result.add(formMap);
         }
@@ -168,22 +148,7 @@ public class FormService {
             throw new NotFoundException("Form not found");
         }
 
-        // Allow any authenticated bridge user to read any form (creator-only restriction
-        // is preserved for write operations; reads are intentionally open here so the
-        // Form Builder can reload a form created by another bridge account).
-        boolean isAuthenticated = userId != null;
-
-        List<AccessCode> codes = accessCodeRepository.findByFormId(formId);
-        List<Map<String, Object>> accessCodesList = new ArrayList<>();
-        for (AccessCode ac : codes) {
-            Map<String, Object> acMap = new LinkedHashMap<>();
-            acMap.put("code", ac.getCode());
-            acMap.put("expiresAt", ac.getExpiresAt());
-            accessCodesList.add(acMap);
-        }
-
         Map<String, Object> result = formWithSectionsToMap(form);
-        result.put("AccessCodes", accessCodesList);
         return result;
     }
 
@@ -269,20 +234,6 @@ public class FormService {
         form.setScreenBuilderStatus("ACTIVE");
         form = formRepository.save(form);
 
-        List<AccessCode> codes = accessCodeRepository.findByFormId(formId);
-        AccessCode accessCode;
-        if (codes.isEmpty()) {
-            byte[] bytes = new byte[4];
-            RANDOM.nextBytes(bytes);
-            String code = HexFormat.of().withUpperCase().formatHex(bytes);
-            accessCode = new AccessCode();
-            accessCode.setCode(code);
-            accessCode.setFormId(form.getId());
-            accessCode = accessCodeRepository.save(accessCode);
-        } else {
-            accessCode = codes.get(0);
-        }
-
         Object gmsSyncResult;
         Map<String, Object> structure = form.getStructure() != null
                 ? new LinkedHashMap<>(form.getStructure())
@@ -323,7 +274,6 @@ public class FormService {
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("form", form);
-        response.put("accessCode", accessCode);
         response.put("gmsSync", gmsSyncResult);
         return response;
     }
@@ -423,18 +373,6 @@ public class FormService {
         field.setSection(section);
 
         return fieldRepository.save(field);
-    }
-
-    public boolean verifyAccess(Long formId, String code) {
-        Optional<AccessCode> acOpt = accessCodeRepository.findByCode(code);
-        if (acOpt.isEmpty() || !acOpt.get().getFormId().equals(formId)) {
-            return false;
-        }
-        AccessCode accessCode = acOpt.get();
-        if (accessCode.getExpiresAt() != null && accessCode.getExpiresAt().isBefore(Instant.now())) {
-            return false;
-        }
-        return true;
     }
 
     public Form assignRound(Long formId, Object fundingRoundId) {

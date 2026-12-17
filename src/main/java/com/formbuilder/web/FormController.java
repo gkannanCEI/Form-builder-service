@@ -91,18 +91,6 @@ public class FormController {
     }
 
     /**
-     * POST /api/forms/:id/verify-access (R018) - Public
-     */
-    @PostMapping("/api/forms/{id}/verify-access")
-    public ResponseEntity<?> verifyAccess(@PathVariable("id") Long id, @RequestBody(required = false) Map<String, Object> body) {
-        String code = body != null && body.get("code") != null ? body.get("code").toString() : null;
-        if (code == null || !formService.verifyAccess(id, code)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Invalid access code"));
-        }
-        return ResponseEntity.ok(Map.of("valid", true));
-    }
-
-    /**
      * POST /api/forms/:formId/sections (R023)
      */
     @PostMapping("/api/forms/{formId}/sections")

@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.formbuilder.GrantsTestSchema;
-import com.formbuilder.forms.entity.AccessCode;
-import com.formbuilder.forms.repo.AccessCodeRepository;
 import com.formbuilder.grants.entity.Form;
 import com.formbuilder.grants.repo.FieldRepository;
 import com.formbuilder.grants.repo.FormRepository;
@@ -56,9 +54,6 @@ class FormControllerTest {
 
     @Autowired
     private FieldRepository fieldRepository;
-
-    @Autowired
-    private AccessCodeRepository accessCodeRepository;
 
     @Autowired
     @Qualifier("grantsEntityManagerFactory")
@@ -153,7 +148,7 @@ class FormControllerTest {
     }
 
     @Test
-    void testPublishAndVerifyAccessAndAssignRound() throws Exception {
+    void testPublishAndAssignRound() throws Exception {
         long userId = 6001L;
 
         // Create form
@@ -181,28 +176,10 @@ class FormControllerTest {
         Long formId = Long.valueOf(formIdStr);
 
         // Publish form
-        String publishRes = mockMvc.perform(post("/api/forms/" + formId + "/publish")
+        mockMvc.perform(post("/api/forms/" + formId + "/publish")
                         .header("Authorization", bearer(userId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.form.status").value("published"))
-                .andExpect(jsonPath("$.accessCode.code").isNotEmpty())
-                .andReturn().getResponse().getContentAsString();
-
-        String accessCode = objectMapper.readTree(publishRes).get("accessCode").get("code").asText();
-
-        // Verify access anonymously
-        mockMvc.perform(post("/api/forms/" + formId + "/verify-access")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("code", accessCode))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valid").value(true));
-
-        // Wrong access code returns 403
-        mockMvc.perform(post("/api/forms/" + formId + "/verify-access")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("code", "WRONGCODE"))))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Invalid access code"));
+                .andExpect(jsonPath("$.form.status").value("published"));
 
         // Assign round when round does not exist -> 404
         mockMvc.perform(post("/api/forms/" + formId + "/assign-round")

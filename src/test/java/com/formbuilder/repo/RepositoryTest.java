@@ -1,13 +1,10 @@
 package com.formbuilder.repo;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.formbuilder.forms.entity.AccessCode;
 import com.formbuilder.forms.entity.KnowledgeBase;
 import com.formbuilder.forms.entity.Submission;
 import com.formbuilder.forms.entity.User;
-import com.formbuilder.forms.repo.AccessCodeRepository;
 import com.formbuilder.forms.repo.KnowledgeBaseRepository;
 import com.formbuilder.forms.repo.SubmissionRepository;
 import com.formbuilder.forms.repo.UserRepository;
@@ -19,7 +16,6 @@ import com.formbuilder.grants.repo.FormRepository;
 import com.formbuilder.grants.repo.GrantsUserRepository;
 import com.formbuilder.grants.repo.SectionRepository;
 import jakarta.persistence.EntityManagerFactory;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -63,8 +58,6 @@ class RepositoryTest {
     private GrantsUserRepository grantsUserRepository;
     @Autowired
     private SubmissionRepository submissionRepository;
-    @Autowired
-    private AccessCodeRepository accessCodeRepository;
     @Autowired
     private KnowledgeBaseRepository knowledgeBaseRepository;
     @Autowired
@@ -207,35 +200,6 @@ class RepositoryTest {
             assertThat(submissionRepository.findByFormId(formId)).hasSize(1);
             assertThat(submissionRepository.findByUserId(7L)).extracting(Submission::getId).contains(id);
         });
-    }
-
-    @Test
-    void accessCodeCodeIsUniqueAndDefaultsToUnused() {
-        TransactionTemplate tx = new TransactionTemplate(formsTm);
-        String code = "CODE-" + UUID.randomUUID();
-        Long formId = 987654L;
-
-        tx.executeWithoutResult(status -> {
-            AccessCode ac = new AccessCode();
-            ac.setCode(code);
-            ac.setFormId(formId);
-            ac.setExpiresAt(Instant.now().plusSeconds(3600));
-            accessCodeRepository.save(ac);
-        });
-
-        tx.executeWithoutResult(status -> {
-            AccessCode loaded = accessCodeRepository.findByCode(code).orElseThrow();
-            assertThat(loaded.getUsed()).isFalse();
-            assertThat(loaded.getFormId()).isEqualTo(formId);
-            assertThat(loaded.getExpiresAt()).isNotNull();
-        });
-
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
-            AccessCode dup = new AccessCode();
-            dup.setCode(code);
-            dup.setFormId(formId);
-            accessCodeRepository.saveAndFlush(dup);
-        })).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
