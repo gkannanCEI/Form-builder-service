@@ -216,9 +216,9 @@ public class GmsSyncService {
 
                     Long existingId = pollExistingPlacement(existingPlacements, qRes.questionId());
                     if (existingId != null) {
-                        updatePlacement(existingId, (i + 1) * 10, validation, isSupplement);
+                        updatePlacement(existingId, (i + 1) * 10, validation, isSupplement, requiredLevelOf(field));
                     } else {
-                        createPlacement(roundPageId, qRes.questionId(), (i + 1) * 10, validation, isSupplement);
+                        createPlacement(roundPageId, qRes.questionId(), (i + 1) * 10, validation, isSupplement, requiredLevelOf(field));
                         placementsCreated++;
                     }
                 }
@@ -239,6 +239,21 @@ public class GmsSyncService {
         }
 
         return new GmsSyncSummary(pagesCreated, pagesReused, questionsCreated, questionsReused, placementsCreated, warnings);
+    }
+
+    /**
+     * Required level of a form field: 0 optional, 1 required to save the page, 2 custom validation
+     * checked at submission. Falls back to the legacy boolean {@code required} flag.
+     */
+    public static int requiredLevelOf(Map<String, Object> field) {
+        Object raw = field.get("requiredLevel");
+        if (raw instanceof Number n && n.intValue() >= 0 && n.intValue() <= 2) {
+            return n.intValue();
+        }
+        if (raw instanceof String s && s.trim().matches("[012]")) {
+            return Integer.parseInt(s.trim());
+        }
+        return Boolean.TRUE.equals(field.get("required")) ? 1 : 0;
     }
 
     /** Executes an INSERT and returns the generated "id" key (portable across PostgreSQL and H2). */
@@ -377,9 +392,9 @@ public class GmsSyncService {
             }
         } else {
             Long inserted = insertReturningId(
-                    "INSERT INTO gms_question (question_type, label, required, target_table, target_column, external_id, active, created_at, updated_at) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                    questionType, label, Boolean.TRUE.equals(field.get("required")),
+                    "INSERT INTO gms_question (question_type, label, required, required_level, target_table, target_column, external_id, active, created_at, updated_at) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                    questionType, label, requiredLevelOf(field) == 1, requiredLevelOf(field) == 0 ? null : requiredLevelOf(field),
                     TARGET_TABLE, TARGET_COLUMN, externalId
             );
             questionId = inserted != null ? inserted : 0L;
@@ -457,22 +472,22 @@ public class GmsSyncService {
     }
 
     /** Refreshes only what a publish can change on an existing placement; layout and rule data are untouched. */
-    private void updatePlacement(long placementId, int displayOrder, Map<?, ?> validation, boolean isReviewerQuestion) {
+    private void updatePlacement(long placementId, int displayOrder, Map<?, ?> validation, boolean isReviewerQuestion, int requiredLevel) {
         Object min = validation.get("min") != null ? validation.get("min") : validation.get("minLength");
         Object max = validation.get("max") != null ? validation.get("max") : validation.get("maxLength");
 
         jdbcTemplate.update(
                 "UPDATE gms_round_page_question SET display_order = ?, min_value = ?, max_value = ?, " +
-                        "is_reviewer_question = ?, excluded = false, is_active = true, updated_at = NOW() " +
+                        "is_reviewer_question = ?, required_level_override = ?, excluded = false, is_active = true, updated_at = NOW() " +
                         "WHERE id = ? AND (display_order IS DISTINCT FROM ? OR min_value IS DISTINCT FROM ? " +
-                        "OR max_value IS DISTINCT FROM ? OR is_reviewer_question IS DISTINCT FROM ? " +
+                        "OR max_value IS DISTINCT FROM ? OR is_reviewer_question IS DISTINCT FROM ? OR required_level_override IS DISTINCT FROM ? " +
                         "OR excluded IS DISTINCT FROM false OR is_active IS DISTINCT FROM true)",
-                displayOrder, toBoundString(min), toBoundString(max), isReviewerQuestion, placementId,
-                displayOrder, toBoundString(min), toBoundString(max), isReviewerQuestion
+                displayOrder, toBoundString(min), toBoundString(max), isReviewerQuestion, requiredLevel, placementId,
+                displayOrder, toBoundString(min), toBoundString(max), isReviewerQuestion, requiredLevel
         );
     }
 
-    private void createPlacement(long roundPageId, long questionId, int displayOrder, Map<?, ?> validation, boolean isReviewerQuestion) {
+    private void createPlacement(long roundPageId, long questionId, int displayOrder, Map<?, ?> validation, boolean isReviewerQuestion, int requiredLevel) {
         Object min = validation.get("min") != null ? validation.get("min") : validation.get("minLength");
         Object max = validation.get("max") != null ? validation.get("max") : validation.get("maxLength");
         String minValue = toBoundString(min);
@@ -480,10 +495,10 @@ public class GmsSyncService {
 
         jdbcTemplate.update(
                 "INSERT INTO gms_round_page_question " +
-                        "(round_page_id, question_id, display_order, column_span, label_position, excluded, readonly, min_value, max_value, is_active, is_reviewer_question, created_at, updated_at) " +
-                        "VALUES (?, ?, ?, ?, ?, false, false, ?, ?, true, ?, NOW(), NOW())",
+                        "(round_page_id, question_id, display_order, column_span, label_position, excluded, readonly, min_value, max_value, is_active, is_reviewer_question, required_level_override, created_at, updated_at) " +
+                        "VALUES (?, ?, ?, ?, ?, false, false, ?, ?, true, ?, ?, NOW(), NOW())",
                 roundPageId, questionId, displayOrder, PLACEMENT_COLUMN_SPAN, PLACEMENT_LABEL_POSITION,
-                minValue, maxValue, isReviewerQuestion
+                minValue, maxValue, isReviewerQuestion, requiredLevel
         );
     }
 }
