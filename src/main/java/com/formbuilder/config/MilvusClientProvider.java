@@ -16,6 +16,7 @@ public class MilvusClientProvider {
 
     public static final String COLLECTION_NAME = "forms_knowledge_base";
 
+    @lombok.Getter
     private final String address;
     private final String username;
     private final String password;
@@ -27,10 +28,6 @@ public class MilvusClientProvider {
         this.address = StringUtils.hasText(address) ? address : "localhost:19530";
         this.username = username;
         this.password = password;
-    }
-
-    public String getAddress() {
-        return address;
     }
 
     public synchronized MilvusServiceClient getClient() {

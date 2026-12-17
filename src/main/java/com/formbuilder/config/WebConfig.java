@@ -1,5 +1,6 @@
 package com.formbuilder.config;
 
+import lombok.RequiredArgsConstructor;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,13 +14,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * and <code>app.use('/uploads', express.static('uploads'))</code>.
  */
 @Configuration
+@RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
+    @Value("${app.uploads-dir:uploads}")
     private final String uploadsDir;
-
-    public WebConfig(@Value("${app.uploads-dir:uploads}") String uploadsDir) {
-        this.uploadsDir = uploadsDir;
-    }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {

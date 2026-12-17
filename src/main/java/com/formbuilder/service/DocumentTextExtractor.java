@@ -1,5 +1,6 @@
 package com.formbuilder.service;
 
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.core.util.DefaultIndenter;
 import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
 import com.fasterxml.jackson.core.util.Separators;
@@ -33,6 +34,7 @@ import org.springframework.stereotype.Component;
  * Also exposes the building blocks (PDF text, DOCX text, DOCX images) for reuse by the AI services.
  */
 @Component
+@RequiredArgsConstructor
 public class DocumentTextExtractor {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentTextExtractor.class);
@@ -60,10 +62,6 @@ public class DocumentTextExtractor {
     }
 
     private final ObjectMapper objectMapper;
-
-    public DocumentTextExtractor(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
 
     /** Extracts text from the file, dispatching on its (lower-cased) extension. */
     public String extractText(Path file) {

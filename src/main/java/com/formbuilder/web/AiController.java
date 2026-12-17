@@ -1,5 +1,6 @@
 package com.formbuilder.web;
 
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.formbuilder.ai.AiService;
 import com.formbuilder.security.CurrentUser;
@@ -25,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @RestController
 @RequestMapping(produces = "application/json;charset=UTF-8")
+@RequiredArgsConstructor
 public class AiController {
 
     private static final Logger log = LoggerFactory.getLogger(AiController.class);
@@ -47,10 +49,6 @@ public class AiController {
             + "and image files (PNG, JPEG, GIF, BMP, WebP) are supported";
 
     private final AiService aiService;
-
-    public AiController(AiService aiService) {
-        this.aiService = aiService;
-    }
 
     /** POST /api/ai/start */
     @PostMapping("/api/ai/start")

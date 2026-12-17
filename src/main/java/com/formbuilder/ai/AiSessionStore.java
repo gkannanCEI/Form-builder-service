@@ -1,5 +1,7 @@
 package com.formbuilder.ai;
 
+import lombok.Getter;
+import lombok.Setter;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,33 +28,16 @@ public class AiSessionStore {
 
     /** One conversation: owner, message history, phase and (for the form wizard) the outline. */
     public static final class Session {
+        @Getter
         private final Long userId;
         private final List<Message> history = new ArrayList<>();
+        @Getter @Setter
         private volatile String phase;
+        @Getter @Setter
         private volatile JsonNode outline;
 
         public Session(Long userId) {
             this.userId = userId;
-        }
-
-        public Long getUserId() {
-            return userId;
-        }
-
-        public String getPhase() {
-            return phase;
-        }
-
-        public void setPhase(String phase) {
-            this.phase = phase;
-        }
-
-        public JsonNode getOutline() {
-            return outline;
-        }
-
-        public void setOutline(JsonNode outline) {
-            this.outline = outline;
         }
 
         public synchronized void add(String role, String content) {

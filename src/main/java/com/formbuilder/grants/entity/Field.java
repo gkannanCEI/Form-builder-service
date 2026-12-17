@@ -1,5 +1,8 @@
 package com.formbuilder.grants.entity;
 
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
@@ -24,6 +27,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 /** Sequelize model <code>Field</code> (table "Fields"), FK sectionId -> Sections.id ON DELETE CASCADE. */
 @Entity
 @Table(name = "Fields")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Field {
 
     /** Assigned id: the structure sync reuses the ids that are referenced from the form structure JSON. */
@@ -79,29 +85,4 @@ public class Field {
     @Column(name = "updatedAt", nullable = false)
     private Instant updatedAt;
 
-    public Field() {
-    }
-
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
-    public String getLabel() { return label; }
-    public void setLabel(String label) { this.label = label; }
-    public String getType() { return type; }
-    public void setType(String type) { this.type = type; }
-    public Boolean getRequired() { return required; }
-    public void setRequired(Boolean required) { this.required = required; }
-    public Map<String, Object> getOptions() { return options; }
-    public void setOptions(Map<String, Object> options) { this.options = options; }
-    public Integer getSortOrder() { return sortOrder; }
-    public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }
-    public Map<String, Object> getValidation() { return validation; }
-    public void setValidation(Map<String, Object> validation) { this.validation = validation; }
-    public Boolean getIsSupplement() { return isSupplement; }
-    public void setIsSupplement(Boolean isSupplement) { this.isSupplement = isSupplement; }
-    public Section getSection() { return section; }
-    public void setSection(Section section) { this.section = section; }
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

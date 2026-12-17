@@ -7,14 +7,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 public class FundingRoundNotFoundError extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
+    @lombok.Getter
     private final Object programRoundId;
 
     public FundingRoundNotFoundError(Object programRoundId) {
         super("Funding round " + programRoundId + " does not exist.");
         this.programRoundId = programRoundId;
-    }
-
-    public Object getProgramRoundId() {
-        return programRoundId;
     }
 }

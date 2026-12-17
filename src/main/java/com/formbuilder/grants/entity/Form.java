@@ -1,5 +1,8 @@
 package com.formbuilder.grants.entity;
 
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -27,6 +30,9 @@ import org.hibernate.annotations.UpdateTimestamp;
  */
 @Entity
 @Table(name = "Forms")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Form {
 
     @Id
@@ -82,9 +88,6 @@ public class Form {
     @OrderBy("sortOrder ASC")
     private List<Section> sections = new ArrayList<>();
 
-    public Form() {
-    }
-
     private static Map<String, Object> defaultStructure() {
         Map<String, Object> m = new HashMap<>();
         m.put("sections", new ArrayList<>());
@@ -96,30 +99,4 @@ public class Form {
         sections.add(section);
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getTitle() { return title; }
-    public void setTitle(String title) { this.title = title; }
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
-    public Map<String, Object> getStructure() { return structure; }
-    public void setStructure(Map<String, Object> structure) { this.structure = structure; }
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
-    public List<Object> getValidationRules() { return validationRules; }
-    public void setValidationRules(List<Object> validationRules) { this.validationRules = validationRules; }
-    public List<Object> getOverrideCodes() { return overrideCodes; }
-    public void setOverrideCodes(List<Object> overrideCodes) { this.overrideCodes = overrideCodes; }
-    public String getFundingRoundId() { return fundingRoundId; }
-    public void setFundingRoundId(String fundingRoundId) { this.fundingRoundId = fundingRoundId; }
-    public String getScreenBuilderStatus() { return screenBuilderStatus; }
-    public void setScreenBuilderStatus(String screenBuilderStatus) { this.screenBuilderStatus = screenBuilderStatus; }
-    public Long getCreatorId() { return creatorId; }
-    public void setCreatorId(Long creatorId) { this.creatorId = creatorId; }
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
-    public List<Section> getSections() { return sections; }
-    public void setSections(List<Section> sections) { this.sections = sections; }
 }

@@ -1,5 +1,6 @@
 package com.formbuilder.web;
 
+import lombok.RequiredArgsConstructor;
 import com.formbuilder.grants.entity.GrantsUser;
 import com.formbuilder.grants.repo.GrantsUserRepository;
 import com.formbuilder.security.JwtService;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Registration and login against the shared <code>grants-dpp</code> users table. */
 @RestController
+@RequiredArgsConstructor
 public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
@@ -25,12 +27,6 @@ public class AuthController {
     private final GrantsUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-
-    public AuthController(GrantsUserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService) {
-        this.users = users;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-    }
 
     /** POST /api/auth/register. Both password and password_hash receive the same bcrypt hash. */
     @PostMapping("/api/auth/register")

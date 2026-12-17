@@ -1,5 +1,6 @@
 package com.formbuilder.service;
 
+import lombok.RequiredArgsConstructor;
 import com.formbuilder.forms.entity.KnowledgeBase;
 import com.formbuilder.forms.repo.KnowledgeBaseRepository;
 import com.formbuilder.vector.VectorStore;
@@ -17,17 +18,13 @@ import org.springframework.stereotype.Service;
  * Vector indexing failures (Milvus down, embedding error) never fail the database operation.
  */
 @Service
+@RequiredArgsConstructor
 public class KnowledgeBaseService {
 
     private static final Logger log = LoggerFactory.getLogger(KnowledgeBaseService.class);
 
     private final KnowledgeBaseRepository repository;
     private final VectorStore vectorStore;
-
-    public KnowledgeBaseService(KnowledgeBaseRepository repository, VectorStore vectorStore) {
-        this.repository = repository;
-        this.vectorStore = vectorStore;
-    }
 
     public List<KnowledgeBase> getAll(Long userId) {
         return repository.findByUserIdOrderByCreatedAtDesc(userId);

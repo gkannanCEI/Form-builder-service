@@ -1,5 +1,6 @@
 package com.formbuilder.service;
 
+import lombok.RequiredArgsConstructor;
 import com.formbuilder.grants.entity.Field;
 import com.formbuilder.grants.entity.Section;
 import com.formbuilder.grants.repo.FieldRepository;
@@ -21,15 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Rebuilds Sections and Fields from form structure transactionally on the grants-dpp database.
  */
 @Service
+@RequiredArgsConstructor
 public class FormStructureSyncService {
 
     private final SectionRepository sectionRepository;
     private final FieldRepository fieldRepository;
-
-    public FormStructureSyncService(SectionRepository sectionRepository, FieldRepository fieldRepository) {
-        this.sectionRepository = sectionRepository;
-        this.fieldRepository = fieldRepository;
-    }
 
     public record SyncedResult(Map<String, Object> structure, List<Object> validationRules) {}
 
@@ -99,7 +96,6 @@ public class FormStructureSyncService {
         }
         return value.toString();
     }
-
 
     public static String generateSlug(String text) {
         if (text == null) return "";

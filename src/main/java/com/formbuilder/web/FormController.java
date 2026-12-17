@@ -1,5 +1,6 @@
 package com.formbuilder.web;
 
+import lombok.RequiredArgsConstructor;
 import com.formbuilder.grants.entity.Field;
 import com.formbuilder.grants.entity.Form;
 import com.formbuilder.grants.entity.Section;
@@ -27,13 +28,10 @@ import org.springframework.web.bind.annotation.RestController;
  * Corresponds to formController.js and formRoutes.js mounted at /api/forms.
  */
 @RestController
+@RequiredArgsConstructor
 public class FormController {
 
     private final FormService formService;
-
-    public FormController(FormService formService) {
-        this.formService = formService;
-    }
 
     /**
      * POST /api/forms (R019 related CRUD)

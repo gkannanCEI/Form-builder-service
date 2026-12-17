@@ -1,5 +1,6 @@
 package com.formbuilder.config;
 
+import lombok.RequiredArgsConstructor;
 import io.milvus.client.MilvusServiceClient;
 import io.milvus.grpc.DataType;
 import io.milvus.param.IndexType;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ConditionalOnProperty(name = "app.milvus.enabled", havingValue = "true", matchIfMissing = true)
+@RequiredArgsConstructor
 public class MilvusStartupRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(MilvusStartupRunner.class);
@@ -30,10 +32,6 @@ public class MilvusStartupRunner implements ApplicationRunner {
     private static final int VECTOR_DIM = 3072;
 
     private final MilvusClientProvider provider;
-
-    public MilvusStartupRunner(MilvusClientProvider provider) {
-        this.provider = provider;
-    }
 
     @Override
     public void run(ApplicationArguments args) {

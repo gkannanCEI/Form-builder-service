@@ -1,5 +1,8 @@
 package com.formbuilder.grants.entity;
 
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.CascadeType;
@@ -29,6 +32,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 /** Sequelize model <code>Section</code> (table "Sections"), FK formId -> Forms.id ON DELETE CASCADE. */
 @Entity
 @Table(name = "Sections")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Section {
 
     /** Assigned id: the structure sync reuses the ids that are referenced from the form structure JSON. */
@@ -75,28 +81,9 @@ public class Section {
     @OrderBy("sortOrder ASC")
     private List<Field> fields = new ArrayList<>();
 
-    public Section() {
-    }
-
     public void addField(Field field) {
         field.setSection(this);
         fields.add(field);
     }
 
-    public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
-    public String getTitle() { return title; }
-    public void setTitle(String title) { this.title = title; }
-    public Integer getSortOrder() { return sortOrder; }
-    public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }
-    public Map<String, Object> getLogic() { return logic; }
-    public void setLogic(Map<String, Object> logic) { this.logic = logic; }
-    public Form getForm() { return form; }
-    public void setForm(Form form) { this.form = form; }
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
-    public List<Field> getFields() { return fields; }
-    public void setFields(List<Field> fields) { this.fields = fields; }
 }

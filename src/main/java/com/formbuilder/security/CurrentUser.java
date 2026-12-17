@@ -49,15 +49,12 @@ public record CurrentUser(Long id, String role) {
     /** Authentication failure rendered as <code>{ "message": ... }</code> with the given status. */
     public static class AuthException extends RuntimeException {
         private static final long serialVersionUID = 1L;
+        @lombok.Getter
         private final int status;
 
         public AuthException(int status, String message) {
             super(message);
             this.status = status;
-        }
-
-        public int getStatus() {
-            return status;
         }
     }
 }

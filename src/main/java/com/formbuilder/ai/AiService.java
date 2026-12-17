@@ -1,5 +1,6 @@
 package com.formbuilder.ai;
 
+import lombok.RequiredArgsConstructor;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,6 +48,7 @@ import org.springframework.stereotype.Service;
  * form filler copilot (plain and with a document). The model is reached only through {@link ChatModelClient}.
  */
 @Service
+@RequiredArgsConstructor
 public class AiService {
 
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
@@ -91,19 +93,6 @@ public class AiService {
     private final FormRepository formRepository;
     private final FormStructureSyncService syncService;
     private final ObjectMapper mapper;
-
-    public AiService(ChatModelClient model, FormGenerationService generation, VectorStore vectors,
-                     DocumentTextExtractor extractor, AiSessionStore sessions, FormRepository formRepository,
-                     FormStructureSyncService syncService, ObjectMapper mapper) {
-        this.model = model;
-        this.generation = generation;
-        this.vectors = vectors;
-        this.extractor = extractor;
-        this.sessions = sessions;
-        this.formRepository = formRepository;
-        this.syncService = syncService;
-        this.mapper = mapper;
-    }
 
     // ───────────────────────────────────────────────────────────── POST /start
 
