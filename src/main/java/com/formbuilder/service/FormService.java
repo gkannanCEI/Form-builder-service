@@ -1,7 +1,5 @@
 package com.formbuilder.service;
 
-import com.formbuilder.forms.entity.Submission;
-import com.formbuilder.forms.repo.SubmissionRepository;
 import com.formbuilder.grants.entity.Field;
 import com.formbuilder.grants.entity.Form;
 import com.formbuilder.grants.entity.Section;
@@ -31,7 +29,6 @@ public class FormService {
     private final FormRepository formRepository;
     private final SectionRepository sectionRepository;
     private final FieldRepository fieldRepository;
-    private final SubmissionRepository submissionRepository;
     private final FormStructureSyncService structureSyncService;
     private final GmsSyncService gmsSyncService;
     private final TransactionTemplate grantsTx;
@@ -39,14 +36,12 @@ public class FormService {
     public FormService(FormRepository formRepository,
                        SectionRepository sectionRepository,
                        FieldRepository fieldRepository,
-                       SubmissionRepository submissionRepository,
                        FormStructureSyncService structureSyncService,
                        GmsSyncService gmsSyncService,
                        @Qualifier("grantsTransactionManager") PlatformTransactionManager grantsTm) {
         this.formRepository = formRepository;
         this.sectionRepository = sectionRepository;
         this.fieldRepository = fieldRepository;
-        this.submissionRepository = submissionRepository;
         this.structureSyncService = structureSyncService;
         this.gmsSyncService = gmsSyncService;
         this.grantsTx = new TransactionTemplate(grantsTm);
@@ -115,19 +110,9 @@ public class FormService {
         List<Form> forms = formRepository.findAllByOrderByCreatedAtDesc();
         if (forms.isEmpty()) return List.of();
 
-        List<Long> formIds = forms.stream().map(Form::getId).toList();
-
-        List<Submission> subs = submissionRepository.findByFormIdIn(formIds);
-        Map<Long, Long> countByForm = new LinkedHashMap<>();
-        for (Submission sub : subs) {
-            countByForm.merge(sub.getFormId(), 1L, Long::sum);
-        }
-
         List<Map<String, Object>> result = new ArrayList<>();
         for (Form f : forms) {
-            Map<String, Object> formMap = formToMap(f);
-            formMap.put("submissionCount", countByForm.getOrDefault(f.getId(), 0L));
-            result.add(formMap);
+            result.add(formToMap(f));
         }
         return result;
     }

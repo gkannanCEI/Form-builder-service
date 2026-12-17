@@ -23,7 +23,7 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Primary connection: <code>forms_db</code> (Submissions, AccessCodes, KnowledgeBases, legacy Users).
+ * Primary connection: <code>forms_db</code> (AccessCodes, KnowledgeBases, legacy Users).
  * Schema is kept in sync with the entities (Sequelize <code>sync({alter:true})</code> equivalent)
  * through <code>hibernate.hbm2ddl.auto=update</code>.
  */
@@ -65,11 +65,10 @@ public class FormsDbConfig {
             @Value("${app.jpa.show-sql:false}") boolean showSql) {
 
         if ("update".equalsIgnoreCase(ddlAuto)) {
-            // One-time guarded migration: userId columns changed from UUID to BIGINT
+            // One-time guarded migration: the userId column changed from UUID to BIGINT
             // (to reference grants-dpp.users.id). Postgres cannot cast uuid -> bigint, so the
-            // columns are dropped and recreated by the schema update. No-op once the type matches.
+            // column is dropped and recreated by the schema update. No-op once the type matches.
             JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-            dropColumnIfWrongType(jdbc, "Submissions", "userId", "uuid");
             dropColumnIfWrongType(jdbc, "KnowledgeBases", "userId", "uuid");
         }
 
@@ -84,7 +83,7 @@ public class FormsDbConfig {
 
         Map<String, Object> props = new HashMap<>();
         props.put("hibernate.hbm2ddl.auto", ddlAuto);
-        // Sequelize created case-sensitive (quoted) table/column names such as "Submissions"."userId".
+        // Sequelize created case-sensitive (quoted) table/column names such as "KnowledgeBases"."userId".
         props.put("hibernate.globally_quoted_identifiers", "true");
         emf.setJpaPropertyMap(props);
         return emf;

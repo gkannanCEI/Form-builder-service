@@ -3,10 +3,8 @@ package com.formbuilder.repo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.formbuilder.forms.entity.KnowledgeBase;
-import com.formbuilder.forms.entity.Submission;
 import com.formbuilder.forms.entity.User;
 import com.formbuilder.forms.repo.KnowledgeBaseRepository;
-import com.formbuilder.forms.repo.SubmissionRepository;
 import com.formbuilder.forms.repo.UserRepository;
 import com.formbuilder.grants.entity.Field;
 import com.formbuilder.grants.entity.Form;
@@ -56,8 +54,6 @@ class RepositoryTest {
     private SectionRepository sectionRepository;
     @Autowired
     private GrantsUserRepository grantsUserRepository;
-    @Autowired
-    private SubmissionRepository submissionRepository;
     @Autowired
     private KnowledgeBaseRepository knowledgeBaseRepository;
     @Autowired
@@ -177,28 +173,6 @@ class RepositoryTest {
             assertThat(loaded.getActive()).isTrue();
             assertThat(loaded.getCreatedAt()).isNotNull();
             assertThat(grantsUserRepository.findByEmail(name + "@example.com")).isPresent();
-        });
-    }
-
-    @Test
-    void persistsSubmissionWithJsonData() {
-        TransactionTemplate tx = new TransactionTemplate(formsTm);
-        Long formId = 987654L;
-
-        UUID id = tx.execute(status -> {
-            Submission s = new Submission();
-            s.setFormId(formId);
-            s.setUserId(7L);
-            s.setData(new HashMap<>(Map.of("name", "Ann", "age", 30)));
-            return submissionRepository.save(s).getId();
-        });
-
-        tx.executeWithoutResult(status -> {
-            Submission loaded = submissionRepository.findById(id).orElseThrow();
-            assertThat(loaded.getData()).containsEntry("name", "Ann");
-            assertThat(loaded.getUserId()).isEqualTo(7L);
-            assertThat(submissionRepository.findByFormId(formId)).hasSize(1);
-            assertThat(submissionRepository.findByUserId(7L)).extracting(Submission::getId).contains(id);
         });
     }
 
