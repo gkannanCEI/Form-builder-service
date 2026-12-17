@@ -305,7 +305,7 @@ class AiControllerTest {
         assertThat(outline.at("/outline/sections/0/purpose").asText()).isEqualTo("who");
 
         JsonNode generated = postJson("/api/ai/generate", user, Map.of("sessionId", sessionId), 200);
-        UUID formId = UUID.fromString(generated.get("formId").asText());
+        Long formId = Long.valueOf(generated.get("formId").asText());
         assertThat(formRepository.findById(formId)).isPresent();
         assertThat(formRepository.findById(formId).get().getCreatorId()).isEqualTo(user);
         assertThat(generated.at("/structure/sections")).hasSize(1);

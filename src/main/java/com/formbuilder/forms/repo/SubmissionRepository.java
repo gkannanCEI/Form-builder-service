@@ -8,15 +8,15 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
 
-    List<Submission> findByFormId(UUID formId);
+    List<Submission> findByFormId(Long formId);
 
-    List<Submission> findByFormIdOrderByCreatedAtDesc(UUID formId);
+    List<Submission> findByFormIdOrderByCreatedAtDesc(Long formId);
 
-    List<Submission> findByFormIdIn(Collection<UUID> formIds);
+    List<Submission> findByFormIdIn(Collection<Long> formIds);
 
     List<Submission> findByUserId(Long userId);
 
-    List<Submission> findByFormIdAndUserId(UUID formId, Long userId);
+    List<Submission> findByFormIdAndUserId(Long formId, Long userId);
 
-    long deleteByFormId(UUID formId);
+    long deleteByFormId(Long formId);
 }

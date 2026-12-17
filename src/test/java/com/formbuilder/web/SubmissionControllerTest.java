@@ -96,7 +96,7 @@ class SubmissionControllerTest {
         JsonNode fields = form.get("structure").get("sections").get(0).get("fields");
 
         if (publish) {
-            Form entity = formRepository.findById(UUID.fromString(formId)).orElseThrow();
+            Form entity = formRepository.findById(Long.valueOf(formId)).orElseThrow();
             entity.setStatus("published");
             formRepository.save(entity);
         }
@@ -114,7 +114,7 @@ class SubmissionControllerTest {
     void submitRejectsMissingFormUnpublishedAndInvalidData() throws Exception {
         mockMvc.perform(post("/api/submissions")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(submissionBody(UUID.randomUUID().toString(), Map.of())))
+                        .content(submissionBody("999999", Map.of())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Form not found"));
 
@@ -138,7 +138,7 @@ class SubmissionControllerTest {
     @Test
     void processRulesBlockSubmissionWithRuleEngineErrors() throws Exception {
         String[] ids = createForm(8002L, true, null);
-        Form form = formRepository.findById(UUID.fromString(ids[0])).orElseThrow();
+        Form form = formRepository.findById(Long.valueOf(ids[0])).orElseThrow();
         Map<String, Object> rule = new LinkedHashMap<>();
         rule.put("id", "rule1");
         rule.put("field", ids[1]);
@@ -190,7 +190,7 @@ class SubmissionControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Unauthorized"));
 
-        mockMvc.perform(get("/api/submissions/" + UUID.randomUUID()).header("Authorization", bearer(8003L)))
+        mockMvc.perform(get("/api/submissions/" + 999999).header("Authorization", bearer(8003L)))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(get("/api/submissions/" + ids[0]).header("Authorization", bearer(8003L)))

@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SectionRepository extends JpaRepository<Section, UUID> {
 
-    List<Section> findByFormIdOrderBySortOrderAsc(UUID formId);
+    List<Section> findByFormIdOrderBySortOrderAsc(Long formId);
 
-    void deleteByFormId(UUID formId);
+    void deleteByFormId(Long formId);
 }

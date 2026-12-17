@@ -1,8 +1,12 @@
 package com.formbuilder.service;
 
 import com.formbuilder.grants.entity.Form;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -132,6 +136,7 @@ public class GmsSyncService {
     }
 
     private GmsSyncSummary syncSectionsIntoRound(Form form, Long programRoundId) {
+        long formId = form.getId();
         int pagesCreated = 0;
         int pagesReused = 0;
         int questionsCreated = 0;
@@ -145,6 +150,12 @@ public class GmsSyncService {
             warnings.add("Form has no sections; nothing was synced to GMS.");
             return new GmsSyncSummary(0, 0, 0, 0, 0, warnings);
         }
+
+        // round_page_id -> (question_id -> existing placement ids not yet matched to a field in this sync)
+        Map<Long, Map<Long, Deque<Long>>> unclaimedPlacements = new HashMap<>();
+        // (round_page_id, question_id) pairs already placed during this sync — a question may
+        // appear at most once per round page even if the form structure repeats it.
+        Map<Long, Set<Long>> questionsPlacedThisSync = new HashMap<>();
 
         for (int sIndex = 0; sIndex < sections.size(); sIndex++) {
             Object sObj = sections.get(sIndex);
@@ -171,7 +182,9 @@ public class GmsSyncService {
                 pagesReused++;
             }
 
-            long roundPageId = findOrCreateRoundPage(pageRes.pageId(), programRoundId);
+            long roundPageId = findOrCreateRoundPage(pageRes.pageId(), programRoundId, formId);
+            Map<Long, Deque<Long>> existingPlacements =
+                    unclaimedPlacements.computeIfAbsent(roundPageId, this::loadPlacementsByQuestion);
 
             Object rawFields = section.get("fields");
             if (rawFields instanceof List<?> fields) {
@@ -191,12 +204,36 @@ public class GmsSyncService {
                         questionsReused++;
                     }
 
+                    Set<Long> placedForRoundPage =
+                            questionsPlacedThisSync.computeIfAbsent(roundPageId, k -> new HashSet<>());
+                    if (!placedForRoundPage.add(qRes.questionId())) {
+                        continue; // duplicate occurrence of the same question in this form
+                    }
+
                     Object valObj = field.get("validation");
                     Map<?, ?> validation = valObj instanceof Map<?, ?> valMap ? valMap : Map.of();
                     boolean isSupplement = Boolean.TRUE.equals(field.get("isSupplement"));
 
-                    createPlacement(roundPageId, qRes.questionId(), (i + 1) * 10, validation, isSupplement);
-                    placementsCreated++;
+                    Long existingId = pollExistingPlacement(existingPlacements, qRes.questionId());
+                    if (existingId != null) {
+                        updatePlacement(existingId, (i + 1) * 10, validation, isSupplement);
+                    } else {
+                        createPlacement(roundPageId, qRes.questionId(), (i + 1) * 10, validation, isSupplement);
+                        placementsCreated++;
+                    }
+                }
+            }
+        }
+
+        // Placements whose field is no longer in the form (or surplus duplicates from earlier
+        // publishes) are hidden rather than deleted, so rules and layouts attached to them stay intact.
+        for (Map<Long, Deque<Long>> leftovers : unclaimedPlacements.values()) {
+            for (Deque<Long> ids : leftovers.values()) {
+                for (Long id : ids) {
+                    jdbcTemplate.update(
+                            "UPDATE gms_round_page_question SET excluded = true, updated_at = NOW() WHERE id = ? AND (excluded IS NULL OR excluded = false)",
+                            id
+                    );
                 }
             }
         }
@@ -243,14 +280,20 @@ public class GmsSyncService {
         return new PageResult(insertedId != null ? insertedId : 0L, true);
     }
 
-    private long findOrCreateRoundPage(long pageId, Long programRoundId) {
-        String roundIdFilter = programRoundId == null ? "program_round_id IS NULL" : "program_round_id = ?";
+    /**
+     * Finds or creates a gms_round_page mapping.
+     *
+     * For the template (programRoundId == null) the lookup is keyed by
+     * (program_round_id IS NULL, form_id, page_id) so each form gets its own
+     * mapping row even when two forms share the same page path.
+     */
+    private long findOrCreateRoundPage(long pageId, Long programRoundId, long formId) {
         List<Long> rows;
         if (programRoundId == null) {
             rows = jdbcTemplate.query(
-                    "SELECT id FROM gms_round_page WHERE program_round_id IS NULL AND page_id = ? LIMIT 1",
+                    "SELECT id FROM gms_round_page WHERE program_round_id IS NULL AND form_id = ? AND page_id = ? LIMIT 1",
                     (rs, rowNum) -> rs.getLong("id"),
-                    pageId
+                    formId, pageId
             );
         } else {
             rows = jdbcTemplate.query(
@@ -264,12 +307,21 @@ public class GmsSyncService {
             return rows.get(0);
         }
 
-        Long insertedId = insertReturningId(
-                "INSERT INTO gms_round_page (program_round_id, round_id, page_id, display_order, active) " +
-                        "VALUES (?, ?, ?, 0, true)",
-                programRoundId, programRoundId, pageId
-        );
-        return insertedId != null ? insertedId : 0L;
+        if (programRoundId == null) {
+            Long insertedId = insertReturningId(
+                    "INSERT INTO gms_round_page (program_round_id, round_id, page_id, form_id, display_order, active) " +
+                            "VALUES (NULL, NULL, ?, ?, 0, true)",
+                    pageId, formId
+            );
+            return insertedId != null ? insertedId : 0L;
+        } else {
+            Long insertedId = insertReturningId(
+                    "INSERT INTO gms_round_page (program_round_id, round_id, page_id, form_id, display_order, active) " +
+                            "VALUES (?, ?, ?, ?, 0, true)",
+                    programRoundId, programRoundId, pageId, formId
+            );
+            return insertedId != null ? insertedId : 0L;
+        }
     }
 
     private record QuestionResult(long questionId, boolean created) {}
@@ -277,17 +329,37 @@ public class GmsSyncService {
     private QuestionResult findOrCreateQuestion(Map<String, Object> field, String questionType) {
         Object rawLabel = field.get("label");
         String label = rawLabel != null ? rawLabel.toString() : "Untitled Field";
+        Object fId = field.get("id");
+        String externalId = fId != null ? fId.toString() : null;
 
-        List<Map<String, Object>> rows = jdbcTemplate.query(
-                "SELECT id, validation_regex FROM gms_question WHERE label = ? AND question_type = ? AND active = true LIMIT 1",
-                (rs, rowNum) -> {
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("id", rs.getLong("id"));
-                    m.put("validation_regex", rs.getString("validation_regex"));
-                    return m;
-                },
-                label, questionType
-        );
+        // Prefer the field's own id: repeated publishes of the same form must resolve to the
+        // same gms_question row. Matching by (label, type) alone let two questions that merely
+        // share a label collapse into separate rows (and let identical labels create duplicates).
+        List<Map<String, Object>> rows = Collections.emptyList();
+        if (externalId != null && !externalId.isBlank()) {
+            rows = jdbcTemplate.query(
+                    "SELECT id, validation_regex FROM gms_question WHERE external_id = ? AND active = true ORDER BY id ASC LIMIT 1",
+                    (rs, rowNum) -> {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("id", rs.getLong("id"));
+                        m.put("validation_regex", rs.getString("validation_regex"));
+                        return m;
+                    },
+                    externalId
+            );
+        }
+        if (rows.isEmpty()) {
+            rows = jdbcTemplate.query(
+                    "SELECT id, validation_regex FROM gms_question WHERE label = ? AND question_type = ? AND active = true ORDER BY id ASC LIMIT 1",
+                    (rs, rowNum) -> {
+                        Map<String, Object> m = new HashMap<>();
+                        m.put("id", rs.getLong("id"));
+                        m.put("validation_regex", rs.getString("validation_regex"));
+                        return m;
+                    },
+                    label, questionType
+            );
+        }
 
         long questionId;
         String existingRegex = null;
@@ -296,15 +368,19 @@ public class GmsSyncService {
         if (!rows.isEmpty()) {
             questionId = (Long) rows.get(0).get("id");
             existingRegex = (String) rows.get(0).get("validation_regex");
+            // Backfill the external id so later publishes match this row by id instead of label.
+            if (externalId != null && !externalId.isBlank()) {
+                jdbcTemplate.update(
+                        "UPDATE gms_question SET external_id = ?, updated_at = NOW() WHERE id = ? AND external_id IS NULL",
+                        externalId, questionId
+                );
+            }
         } else {
-            boolean req = Boolean.TRUE.equals(field.get("required"));
-            Object fId = field.get("id");
-            String externalId = fId != null ? fId.toString() : null;
-
             Long inserted = insertReturningId(
                     "INSERT INTO gms_question (question_type, label, required, target_table, target_column, external_id, active, created_at, updated_at) " +
                             "VALUES (?, ?, ?, ?, ?, ?, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-                    questionType, label, req, TARGET_TABLE, TARGET_COLUMN, externalId
+                    questionType, label, Boolean.TRUE.equals(field.get("required")),
+                    TARGET_TABLE, TARGET_COLUMN, externalId
             );
             questionId = inserted != null ? inserted : 0L;
             created = true;
@@ -359,6 +435,41 @@ public class GmsSyncService {
                 }
             }
         }
+    }
+
+    /** Every placement already on a round-page (hidden ones included), oldest first, grouped by question. */
+    private Map<Long, Deque<Long>> loadPlacementsByQuestion(long roundPageId) {
+        Map<Long, Deque<Long>> byQuestion = new HashMap<>();
+        jdbcTemplate.query(
+                "SELECT id, question_id FROM gms_round_page_question WHERE round_page_id = ? ORDER BY id ASC",
+                (rs, rowNum) -> {
+                    byQuestion.computeIfAbsent(rs.getLong("question_id"), k -> new ArrayDeque<>()).add(rs.getLong("id"));
+                    return null;
+                },
+                roundPageId
+        );
+        return byQuestion;
+    }
+
+    private static Long pollExistingPlacement(Map<Long, Deque<Long>> existing, long questionId) {
+        Deque<Long> ids = existing.get(questionId);
+        return ids == null ? null : ids.pollFirst();
+    }
+
+    /** Refreshes only what a publish can change on an existing placement; layout and rule data are untouched. */
+    private void updatePlacement(long placementId, int displayOrder, Map<?, ?> validation, boolean isReviewerQuestion) {
+        Object min = validation.get("min") != null ? validation.get("min") : validation.get("minLength");
+        Object max = validation.get("max") != null ? validation.get("max") : validation.get("maxLength");
+
+        jdbcTemplate.update(
+                "UPDATE gms_round_page_question SET display_order = ?, min_value = ?, max_value = ?, " +
+                        "is_reviewer_question = ?, excluded = false, is_active = true, updated_at = NOW() " +
+                        "WHERE id = ? AND (display_order IS DISTINCT FROM ? OR min_value IS DISTINCT FROM ? " +
+                        "OR max_value IS DISTINCT FROM ? OR is_reviewer_question IS DISTINCT FROM ? " +
+                        "OR excluded IS DISTINCT FROM false OR is_active IS DISTINCT FROM true)",
+                displayOrder, toBoundString(min), toBoundString(max), isReviewerQuestion, placementId,
+                displayOrder, toBoundString(min), toBoundString(max), isReviewerQuestion
+        );
     }
 
     private void createPlacement(long roundPageId, long questionId, int displayOrder, Map<?, ?> validation, boolean isReviewerQuestion) {

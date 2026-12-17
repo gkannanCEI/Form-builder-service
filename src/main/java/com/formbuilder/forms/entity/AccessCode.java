@@ -30,9 +30,9 @@ public class AccessCode {
     @Column(name = "used")
     private Boolean used = Boolean.FALSE;
 
-    /** References grants-dpp.Forms.id (UUID); application-level reference only. */
+    /** References grants-dpp.Forms.id (6-digit number); application-level reference only. */
     @Column(name = "formId", nullable = false)
-    private UUID formId;
+    private Long formId;
 
     @CreationTimestamp
     @Column(name = "createdAt", nullable = false, updatable = false)
@@ -53,8 +53,8 @@ public class AccessCode {
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public Boolean getUsed() { return used; }
     public void setUsed(Boolean used) { this.used = used; }
-    public UUID getFormId() { return formId; }
-    public void setFormId(UUID formId) { this.formId = formId; }
+    public Long getFormId() { return formId; }
+    public void setFormId(Long formId) { this.formId = formId; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

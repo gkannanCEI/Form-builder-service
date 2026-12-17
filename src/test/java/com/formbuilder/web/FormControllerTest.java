@@ -103,7 +103,7 @@ class FormControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         String formIdStr = objectMapper.readTree(createRes).get("id").asText();
-        UUID formId = UUID.fromString(formIdStr);
+        Long formId = Long.valueOf(formIdStr);
 
         // 2. Put form with structure (rebuilds Sections and Fields)
         Map<String, Object> updateReq = new HashMap<>();
@@ -178,7 +178,7 @@ class FormControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         String formIdStr = objectMapper.readTree(createRes).get("id").asText();
-        UUID formId = UUID.fromString(formIdStr);
+        Long formId = Long.valueOf(formIdStr);
 
         // Publish form
         String publishRes = mockMvc.perform(post("/api/forms/" + formId + "/publish")
@@ -237,7 +237,7 @@ class FormControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
-        UUID formId = UUID.fromString(objectMapper.readTree(res).get("id").asText());
+        Long formId = Long.valueOf(objectMapper.readTree(res).get("id").asText());
 
         // Add section
         Map<String, Object> secReq = Map.of("title", "New Section", "order", 1);

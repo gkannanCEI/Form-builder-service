@@ -10,7 +10,7 @@ public interface AccessCodeRepository extends JpaRepository<AccessCode, UUID> {
 
     Optional<AccessCode> findByCode(String code);
 
-    List<AccessCode> findByFormId(UUID formId);
+    List<AccessCode> findByFormId(Long formId);
 
-    long deleteByFormId(UUID formId);
+    long deleteByFormId(Long formId);
 }

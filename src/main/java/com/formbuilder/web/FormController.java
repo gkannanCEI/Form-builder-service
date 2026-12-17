@@ -57,7 +57,7 @@ public class FormController {
      * GET /api/forms/:id (Public / optional auth)
      */
     @GetMapping("/api/forms/{id}")
-    public ResponseEntity<?> getFormById(@PathVariable("id") UUID id, Optional<CurrentUser> user) {
+    public ResponseEntity<?> getFormById(@PathVariable("id") Long id, Optional<CurrentUser> user) {
         Long userId = user.map(CurrentUser::id).orElse(null);
         Map<String, Object> form = formService.getFormById(id, userId);
         return ResponseEntity.ok(form);
@@ -67,7 +67,7 @@ public class FormController {
      * PUT /api/forms/:id (R019)
      */
     @PutMapping("/api/forms/{id}")
-    public ResponseEntity<?> updateForm(@PathVariable("id") UUID id, CurrentUser user, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> updateForm(@PathVariable("id") Long id, CurrentUser user, @RequestBody Map<String, Object> body) {
         Form form = formService.updateForm(id, user.id(), body);
         return ResponseEntity.ok(form);
     }
@@ -76,7 +76,7 @@ public class FormController {
      * DELETE /api/forms/:id (R020)
      */
     @DeleteMapping("/api/forms/{id}")
-    public ResponseEntity<?> deleteForm(@PathVariable("id") UUID id, CurrentUser user) {
+    public ResponseEntity<?> deleteForm(@PathVariable("id") Long id, CurrentUser user) {
         formService.deleteForm(id, user.id());
         return ResponseEntity.ok(Map.of("message", "Form deleted successfully"));
     }
@@ -85,7 +85,7 @@ public class FormController {
      * POST /api/forms/:id/publish (R021)
      */
     @PostMapping("/api/forms/{id}/publish")
-    public ResponseEntity<?> publishForm(@PathVariable("id") UUID id, CurrentUser user) {
+    public ResponseEntity<?> publishForm(@PathVariable("id") Long id, CurrentUser user) {
         Map<String, Object> response = formService.publishForm(id, user.id());
         return ResponseEntity.ok(response);
     }
@@ -94,7 +94,7 @@ public class FormController {
      * POST /api/forms/:id/assign-round (R022)
      */
     @PostMapping("/api/forms/{id}/assign-round")
-    public ResponseEntity<?> assignFormToRound(@PathVariable("id") UUID id, CurrentUser user, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> assignFormToRound(@PathVariable("id") Long id, CurrentUser user, @RequestBody Map<String, Object> body) {
         Object programRoundId = body != null ? body.get("programRoundId") : null;
         Map<String, Object> res = formService.assignFormToRound(id, user.id(), programRoundId);
         return ResponseEntity.ok(res);
@@ -104,7 +104,7 @@ public class FormController {
      * POST /api/forms/:id/verify-access (R018) - Public
      */
     @PostMapping("/api/forms/{id}/verify-access")
-    public ResponseEntity<?> verifyAccess(@PathVariable("id") UUID id, @RequestBody(required = false) Map<String, Object> body) {
+    public ResponseEntity<?> verifyAccess(@PathVariable("id") Long id, @RequestBody(required = false) Map<String, Object> body) {
         String code = body != null && body.get("code") != null ? body.get("code").toString() : null;
         if (code == null || !formService.verifyAccess(id, code)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Invalid access code"));
@@ -116,7 +116,7 @@ public class FormController {
      * POST /api/forms/:formId/sections (R023)
      */
     @PostMapping("/api/forms/{formId}/sections")
-    public ResponseEntity<?> addSection(@PathVariable("formId") UUID formId, CurrentUser user, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> addSection(@PathVariable("formId") Long formId, CurrentUser user, @RequestBody Map<String, Object> body) {
         Section section = formService.addSection(formId, user.id(), body);
         return ResponseEntity.status(HttpStatus.CREATED).body(section);
     }

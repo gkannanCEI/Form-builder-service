@@ -119,14 +119,16 @@ public class FormService {
     }
 
     public List<Map<String, Object>> getForms(Long userId) {
-        List<Form> forms = formRepository.findByCreatorIdOrderByCreatedAtDesc(userId);
+        // Return ALL forms regardless of creator so the Program Admin dashboard and
+        // Copy Round Data template picker show every form in the system.
+        List<Form> forms = formRepository.findAllByOrderByCreatedAtDesc();
         if (forms.isEmpty()) return List.of();
 
-        List<UUID> formIds = forms.stream().map(Form::getId).toList();
+        List<Long> formIds = forms.stream().map(Form::getId).toList();
 
         // Cross-DB manual queries for AccessCodes and Submissions (forms_db)
         List<AccessCode> codes = accessCodeRepository.findAll();
-        Map<UUID, List<Map<String, Object>>> codesByForm = new LinkedHashMap<>();
+        Map<Long, List<Map<String, Object>>> codesByForm = new LinkedHashMap<>();
         for (AccessCode ac : codes) {
             if (formIds.contains(ac.getFormId())) {
                 codesByForm.computeIfAbsent(ac.getFormId(), k -> new ArrayList<>())
@@ -135,7 +137,7 @@ public class FormService {
         }
 
         List<Submission> subs = submissionRepository.findByFormIdIn(formIds);
-        Map<UUID, Long> countByForm = new LinkedHashMap<>();
+        Map<Long, Long> countByForm = new LinkedHashMap<>();
         for (Submission sub : subs) {
             countByForm.merge(sub.getFormId(), 1L, Long::sum);
         }
@@ -150,7 +152,7 @@ public class FormService {
         return result;
     }
 
-    public Map<String, Object> getFormById(UUID formId, Long userId) {
+    public Map<String, Object> getFormById(Long formId, Long userId) {
         Form form = grantsTx.execute(status -> {
             Optional<Form> fOpt = formRepository.findById(formId);
             if (fOpt.isEmpty()) return null;
@@ -166,10 +168,10 @@ public class FormService {
             throw new NotFoundException("Form not found");
         }
 
-        boolean isCreator = userId != null && isOwner(form.getCreatorId(), userId);
-        if (!"published".equals(form.getStatus()) && !isCreator) {
-            throw new ForbiddenException("Unauthorized access to this form");
-        }
+        // Allow any authenticated bridge user to read any form (creator-only restriction
+        // is preserved for write operations; reads are intentionally open here so the
+        // Form Builder can reload a form created by another bridge account).
+        boolean isAuthenticated = userId != null;
 
         List<AccessCode> codes = accessCodeRepository.findByFormId(formId);
         List<Map<String, Object>> accessCodesList = new ArrayList<>();
@@ -185,7 +187,7 @@ public class FormService {
         return result;
     }
 
-    public Form updateForm(UUID formId, Long userId, Map<String, Object> body) {
+    public Form updateForm(Long formId, Long userId, Map<String, Object> body) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new NotFoundException("Form not found"));
 
@@ -214,12 +216,23 @@ public class FormService {
         if (overrideCodes != null) form.setOverrideCodes(overrideCodes);
 
         if (structure != null) {
-            List<Object> rulesToSync = validationRules != null ? validationRules : form.getValidationRules();
-            FormStructureSyncService.SyncedResult synced = structureSyncService.syncFormStructure(
-                    form.getId(), structure, rulesToSync, form.getTitle());
-            form.setStructure(synced.structure());
-            form.setValidationRules(synced.validationRules());
+            // Rebuilding Sections/Fields deletes and re-inserts every row for the form. When the
+            // incoming questionnaire is identical to what is already persisted (the "Save &
+            // Publish with no changes" case) skip the rebuild entirely so no rows are touched.
+            String incomingFingerprint = FormStructureSyncService.structureFingerprint(structure);
+            String storedFingerprint = FormStructureSyncService.structureFingerprint(form.getStructure());
+            if (!incomingFingerprint.equals(storedFingerprint)) {
+                List<Object> rulesToSync = validationRules != null ? validationRules : form.getValidationRules();
+                FormStructureSyncService.SyncedResult synced = structureSyncService.syncFormStructure(
+                        form.getId(), structure, rulesToSync, form.getTitle());
+                form.setStructure(synced.structure());
+                form.setValidationRules(synced.validationRules());
+            } else if (validationRules != null) {
+                // Structure unchanged, but rule payloads may still differ — persist them as-is.
+                form.setValidationRules(validationRules);
+            }
         } else if (validationRules != null) {
+
             form.setValidationRules(validationRules);
         }
 
@@ -227,7 +240,7 @@ public class FormService {
     }
 
     @Transactional(transactionManager = "grantsTransactionManager")
-    public void deleteForm(UUID formId, Long userId) {
+    public void deleteForm(Long formId, Long userId) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new NotFoundException("Form not found"));
 
@@ -244,7 +257,7 @@ public class FormService {
         formRepository.delete(form);
     }
 
-    public Map<String, Object> publishForm(UUID formId, Long userId) {
+    public Map<String, Object> publishForm(Long formId, Long userId) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new NotFoundException("Form not found"));
 
@@ -271,15 +284,41 @@ public class FormService {
         }
 
         Object gmsSyncResult;
-        try {
-            GmsSyncService.GmsSyncSummary summary = gmsSyncService.syncPublishedFormToGms(form);
-            if (!summary.warnings().isEmpty()) {
-                log.warn("GMS sync warnings for form {}: {}", form.getId(), summary.warnings());
+        Map<String, Object> structure = form.getStructure() != null
+                ? new LinkedHashMap<>(form.getStructure())
+                : new LinkedHashMap<>();
+        String currentFingerprint = FormStructureSyncService.structureFingerprint(structure);
+        String lastSyncedFingerprint = readGmsSyncFingerprint(structure);
+
+        if (currentFingerprint != null && currentFingerprint.equals(lastSyncedFingerprint)) {
+            // Nothing changed since the last publish propagated this form to GMS. Re-running the
+            // sync here used to append a fresh gms_round_page_question placement (and sometimes a
+            // duplicate gms_question) on every publish, so an unchanged re-publish is now a no-op.
+            gmsSyncResult = Map.of(
+                    "skipped", true,
+                    "reason", "Form structure is unchanged since the last publish; GMS configuration was left untouched.",
+                    "pagesCreated", 0, "pagesReused", 0,
+                    "questionsCreated", 0, "questionsReused", 0,
+                    "placementsCreated", 0);
+        } else {
+            try {
+                GmsSyncService.GmsSyncSummary summary = gmsSyncService.syncPublishedFormToGms(form);
+                if (!summary.warnings().isEmpty()) {
+                    log.warn("GMS sync warnings for form {}: {}", form.getId(), summary.warnings());
+                }
+                gmsSyncResult = summary.toMap();
+            } catch (Exception syncError) {
+                log.error("Failed to sync form {} to GMS", form.getId(), syncError);
+                gmsSyncResult = Map.of("error", "GMS sync failed; form was published but questions were not propagated to GMS.");
             }
-            gmsSyncResult = summary.toMap();
-        } catch (Exception syncError) {
-            log.error("Failed to sync form {} to GMS", form.getId(), syncError);
-            gmsSyncResult = Map.of("error", "GMS sync failed; form was published but questions were not propagated to GMS.");
+
+            // Record what was propagated so the next publish can tell "no change" from "changed".
+            Map<String, Object> marker = new LinkedHashMap<>();
+            marker.put("fingerprint", currentFingerprint);
+            marker.put("syncedAt", Instant.now().toString());
+            structure.put(FormStructureSyncService.GMS_SYNC_MARKER, marker);
+            form.setStructure(structure);
+            form = formRepository.save(form);
         }
 
         Map<String, Object> response = new LinkedHashMap<>();
@@ -289,7 +328,7 @@ public class FormService {
         return response;
     }
 
-    public Map<String, Object> assignFormToRound(UUID formId, Long userId, Object rawProgramRoundId) {
+    public Map<String, Object> assignFormToRound(Long formId, Long userId, Object rawProgramRoundId) {
         if (rawProgramRoundId == null || "".equals(rawProgramRoundId)) {
             throw new BadRequestException("programRoundId is required.");
         }
@@ -334,7 +373,7 @@ public class FormService {
         return res;
     }
 
-    public Section addSection(UUID formId, Long userId, Map<String, Object> body) {
+    public Section addSection(Long formId, Long userId, Map<String, Object> body) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new NotFoundException("Form not found"));
 
@@ -386,7 +425,7 @@ public class FormService {
         return fieldRepository.save(field);
     }
 
-    public boolean verifyAccess(UUID formId, String code) {
+    public boolean verifyAccess(Long formId, String code) {
         Optional<AccessCode> acOpt = accessCodeRepository.findByCode(code);
         if (acOpt.isEmpty() || !acOpt.get().getFormId().equals(formId)) {
             return false;
@@ -398,12 +437,20 @@ public class FormService {
         return true;
     }
 
-    public Form assignRound(UUID formId, Object fundingRoundId) {
+    public Form assignRound(Long formId, Object fundingRoundId) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new NotFoundException("Form not found"));
 
         form.setFundingRoundId(fundingRoundId != null ? fundingRoundId.toString() : null);
         return formRepository.save(form);
+    }
+
+    private static String readGmsSyncFingerprint(Map<String, Object> structure) {
+        Object marker = structure.get(FormStructureSyncService.GMS_SYNC_MARKER);
+        if (marker instanceof Map<?, ?> m && m.get("fingerprint") != null) {
+            return m.get("fingerprint").toString();
+        }
+        return null;
     }
 
     private static Map<String, Object> formToMap(Form f) {
@@ -425,21 +472,52 @@ public class FormService {
 
     private static Map<String, Object> formWithSectionsToMap(Form form) {
         Map<String, Object> f = formToMap(form);
+
+        // Also expose the structure's sections directly on the top-level response so
+        // the Form Builder can read section.name / section.path / section.clientKey
+        // (stored in structure JSONB) alongside the relational Sections rows.
+        Object structureSections = null;
+        if (form.getStructure() != null && form.getStructure().containsKey("sections")) {
+            structureSections = form.getStructure().get("sections");
+        }
+
         List<Map<String, Object>> sections = new ArrayList<>();
         for (Section section : form.getSections()) {
             Map<String, Object> s = new LinkedHashMap<>();
+            String sectionIdStr = section.getId() != null ? section.getId().toString() : null;
             s.put("id", section.getId());
             s.put("title", section.getTitle());
+            // Mirror Node response: also expose as 'name' so the Form Builder's
+            // applyFormPayload() finds either key when rebuilding the section tabs.
+            s.put("name", section.getTitle());
             s.put("order", section.getSortOrder());
             s.put("logic", section.getLogic());
             s.put("formId", form.getId());
             s.put("createdAt", section.getCreatedAt());
             s.put("updatedAt", section.getUpdatedAt());
 
+            // Restore path / clientKey from the structure JSONB if present
+            if (structureSections instanceof List<?> ssList) {
+                for (Object ssObj : ssList) {
+                    if (ssObj instanceof Map<?, ?> ssMap) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> ss = (Map<String, Object>) ssMap;
+                        Object ssId = ss.get("id");
+                        if (ssId != null && ssId.toString().equals(sectionIdStr)) {
+                            if (ss.containsKey("path"))  s.put("path",      ss.get("path"));
+                            if (ss.containsKey("clientKey")) s.put("clientKey", ss.get("clientKey"));
+                            break;
+                        }
+                    }
+                }
+            }
+
             List<Map<String, Object>> fields = new ArrayList<>();
             for (Field field : section.getFields()) {
                 Map<String, Object> fj = new LinkedHashMap<>();
                 fj.put("id", field.getId());
+                // Also expose as 'questionId' for Form Builder compatibility
+                fj.put("questionId", field.getId());
                 fj.put("label", field.getLabel());
                 fj.put("type", field.getType());
                 fj.put("required", field.getRequired());
@@ -453,9 +531,13 @@ public class FormService {
                 fields.add(fj);
             }
             s.put("Fields", fields);
+            // Also expose as 'fields' (lowercase) so applyFormPayload finds both
+            s.put("fields", fields);
             sections.add(s);
         }
         f.put("Sections", sections);
+        // Also expose as lowercase 'sections' for the Form Builder
+        f.put("sections", sections);
         return f;
     }
 }

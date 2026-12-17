@@ -32,9 +32,9 @@ public class Submission {
     @Column(name = "userId")
     private Long userId;
 
-    /** References grants-dpp.Forms.id (UUID). */
+    /** References grants-dpp.Forms.id (6-digit number). */
     @Column(name = "formId", nullable = false)
-    private UUID formId;
+    private Long formId;
 
     @CreationTimestamp
     @Column(name = "createdAt", nullable = false, updatable = false)
@@ -53,8 +53,8 @@ public class Submission {
     public void setData(Map<String, Object> data) { this.data = data; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
-    public UUID getFormId() { return formId; }
-    public void setFormId(UUID formId) { this.formId = formId; }
+    public Long getFormId() { return formId; }
+    public void setFormId(Long formId) { this.formId = formId; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

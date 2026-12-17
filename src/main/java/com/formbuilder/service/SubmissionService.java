@@ -67,7 +67,7 @@ public class SubmissionService {
         if (formIdNode == null || formIdNode.isNull() || formIdNode.asText().isEmpty()) {
             throw new FormService.NotFoundException("Form not found");
         }
-        UUID formId = parseFormId(formIdNode.asText());
+        Long formId = parseFormId(formIdNode.asText());
         JsonNode data = body.get("data");
         JsonNode overrides = body.get("overrides");
 
@@ -115,7 +115,7 @@ public class SubmissionService {
 
     // -------------------------------------------------------------------- list
 
-    public List<Submission> getSubmissions(UUID formId, Long userId) {
+    public List<Submission> getSubmissions(Long formId, Long userId) {
         Form form = formRepository.findById(formId)
                 .orElseThrow(() -> new FormService.NotFoundException("Form not found"));
         if (!FormService.isOwner(form.getCreatorId(), userId)) {
@@ -126,7 +126,7 @@ public class SubmissionService {
 
     // ------------------------------------------------------------------ export
 
-    public SubmissionExportService.ExportResult exportSubmissions(UUID formId, Long userId) throws IOException {
+    public SubmissionExportService.ExportResult exportSubmissions(Long formId, Long userId) throws IOException {
         Form form = loadFormWithStructure(formId);
         if (form == null) throw new FormService.NotFoundException("Form not found");
         if (!FormService.isOwner(form.getCreatorId(), userId)) {
@@ -138,15 +138,15 @@ public class SubmissionService {
 
     // ----------------------------------------------------------------- helpers
 
-    private static UUID parseFormId(String raw) {
+    private static Long parseFormId(String raw) {
         try {
-            return UUID.fromString(raw);
+            return Long.valueOf(raw.trim());
         } catch (IllegalArgumentException e) {
-            throw new IllegalStateException("invalid input syntax for type uuid: \"" + raw + "\"");
+            throw new IllegalStateException("invalid form id: \"" + raw + "\"");
         }
     }
 
-    private Form loadFormWithStructure(UUID formId) {
+    private Form loadFormWithStructure(Long formId) {
         return grantsTx.execute(status -> formRepository.findById(formId).map(f -> {
             for (Section s : f.getSections()) {
                 s.getFields().size();

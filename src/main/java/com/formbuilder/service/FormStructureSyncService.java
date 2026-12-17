@@ -7,8 +7,11 @@ import com.formbuilder.grants.repo.SectionRepository;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -30,6 +33,74 @@ public class FormStructureSyncService {
 
     public record SyncedResult(Map<String, Object> structure, List<Object> validationRules) {}
 
+    /**
+     * Structure marker key under which {@link FormService} records the fingerprint of the
+     * sections/fields that were last propagated to the GMS admin tables. Readers of the
+     * structure (Form Builder client, template import) only look at "sections", so a
+     * sibling "_gmsSync" object is invisible to them.
+     */
+    public static final String GMS_SYNC_MARKER = "_gmsSync";
+
+    /**
+     * Stable fingerprint of the form's sections and fields, ignoring server-assigned ids,
+     * client keys and any bookkeeping keys such as {@link #GMS_SYNC_MARKER}. Two structures
+     * with the same fingerprint describe the same questionnaire, so Sections/Fields rows
+     * and the GMS pages/questions/placements derived from them do not need to be rebuilt.
+     */
+    public static String structureFingerprint(Map<String, Object> structure) {
+        if (structure == null) return "";
+        Object rawSections = structure.get("sections");
+        if (!(rawSections instanceof List<?> sectionsList)) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Object sObj : sectionsList) {
+            if (!(sObj instanceof Map<?, ?> sRaw)) continue;
+            String title = str(sRaw.get("title"));
+            String name = str(sRaw.get("name"));
+            String displayName = !title.isBlank() ? title : (!name.isBlank() ? name : "");
+            sb.append("S|").append(displayName).append('|')
+              .append(str(sRaw.get("path")).replaceAll("^/+", "")).append('\n');
+            if (sRaw.get("fields") instanceof List<?> fields) {
+                for (Object fObj : fields) {
+                    if (!(fObj instanceof Map<?, ?> fRaw)) continue;
+                    sb.append("F|")
+                      .append(str(fRaw.get("label"))).append('|')
+                      .append(str(fRaw.get("type"))).append('|')
+                      .append(Boolean.TRUE.equals(fRaw.get("required"))).append('|')
+                      .append(Boolean.TRUE.equals(fRaw.get("isSupplement"))).append('|')
+                      .append(canonical(fRaw.get("options"))).append('|')
+                      .append(canonical(fRaw.get("validation"))).append('\n');
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String str(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    /** Deterministic rendering of a JSON-like value: map keys sorted, lists kept in order. */
+    private static String canonical(Object value) {
+        if (value == null) return "null";
+        if (value instanceof Map<?, ?> map) {
+            TreeMap<String, String> sorted = new TreeMap<>();
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                sorted.put(String.valueOf(e.getKey()), canonical(e.getValue()));
+            }
+            return sorted.toString();
+        }
+        if (value instanceof List<?> list) {
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < list.size(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(canonical(list.get(i)));
+            }
+            return sb.append(']').toString();
+        }
+        return value.toString();
+    }
+
+
     public static String generateSlug(String text) {
         if (text == null) return "";
         return text.toLowerCase()
@@ -38,7 +109,7 @@ public class FormStructureSyncService {
     }
 
     @Transactional(transactionManager = "grantsTransactionManager", propagation = Propagation.REQUIRED)
-    public SyncedResult syncFormStructure(UUID formId, Map<String, Object> structure, List<Object> validationRules, String formTitle) {
+    public SyncedResult syncFormStructure(Long formId, Map<String, Object> structure, List<Object> validationRules, String formTitle) {
         if (structure == null || !structure.containsKey("sections")) {
             return new SyncedResult(structure, validationRules);
         }
@@ -49,6 +120,13 @@ public class FormStructureSyncService {
         }
 
         Map<String, String> idMap = new HashMap<>();
+        // Fields (and sections) already consumed during this sync. A question may only be
+        // persisted once per form: payloads that repeat the same field under several sections
+        // (previously produced by the Form Builder's section-membership filter) are collapsed
+        // here instead of being written as duplicate Sections/Fields rows.
+        Set<String> seenSectionKeys = new HashSet<>();
+        Set<String> seenFieldKeys = new HashSet<>();
+
         List<Map<String, Object>> updatedSections = new ArrayList<>();
         List<Object> updatedRules = deepCopyRules(validationRules);
 
@@ -86,6 +164,14 @@ public class FormStructureSyncService {
             if (originalIdStr != null) {
                 idMap.put(originalIdStr, sectionUuid.toString());
             }
+
+            // Skip a section that repeats an id/clientKey already synced in this pass.
+            String sectionKey = originalIdStr != null ? "id:" + originalIdStr
+                    : (s.get("clientKey") != null ? "key:" + s.get("clientKey") : null);
+            if (sectionKey == null) {
+                sectionKey = "content:" + canonical(s);
+            }
+            if (!seenSectionKeys.add(sectionKey)) continue;
 
             String title = s.get("title") != null ? s.get("title").toString() : null;
             String name = s.get("name") != null ? s.get("name").toString() : null;
@@ -135,6 +221,21 @@ public class FormStructureSyncService {
 
                     Object origFId = f.get("id");
                     String originalFieldId = origFId != null ? origFId.toString() : null;
+
+                    // Collapse repeats of the same question: same server id / clientKey, or a
+                    // byte-identical copy (same label, type, options and validation) already
+                    // synced anywhere in this form. Persisting it twice created duplicate
+                    // Fields rows, duplicate structure entries and duplicate GMS placements.
+                    String fieldKey = originalFieldId != null ? "id:" + originalFieldId
+                            : (f.get("clientKey") != null ? "key:" + f.get("clientKey") : null);
+                    if (fieldKey == null) {
+                        fieldKey = "content:" + str(f.get("label")) + '|' + str(f.get("type")) + '|'
+                                + Boolean.TRUE.equals(f.get("required")) + '|'
+                                + Boolean.TRUE.equals(f.get("isSupplement")) + '|'
+                                + canonical(f.get("options")) + '|' + canonical(f.get("validation"));
+                    }
+                    if (!seenFieldKeys.add(fieldKey)) continue;
+
                     UUID fieldUuid;
                     if (originalFieldId != null && originalFieldId.length() == 36) {
                         try {

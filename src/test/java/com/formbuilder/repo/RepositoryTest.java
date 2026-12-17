@@ -89,7 +89,7 @@ class RepositoryTest {
         sectionsJson.add(sectionJson);
         structure.put("sections", sectionsJson);
 
-        UUID formId = tx.execute(status -> {
+        Long formId = tx.execute(status -> {
             Form form = new Form();
             form.setTitle("Grant form");
             form.setDescription("A description");
@@ -190,7 +190,7 @@ class RepositoryTest {
     @Test
     void persistsSubmissionWithJsonData() {
         TransactionTemplate tx = new TransactionTemplate(formsTm);
-        UUID formId = UUID.randomUUID();
+        Long formId = 987654L;
 
         UUID id = tx.execute(status -> {
             Submission s = new Submission();
@@ -213,7 +213,7 @@ class RepositoryTest {
     void accessCodeCodeIsUniqueAndDefaultsToUnused() {
         TransactionTemplate tx = new TransactionTemplate(formsTm);
         String code = "CODE-" + UUID.randomUUID();
-        UUID formId = UUID.randomUUID();
+        Long formId = 987654L;
 
         tx.executeWithoutResult(status -> {
             AccessCode ac = new AccessCode();

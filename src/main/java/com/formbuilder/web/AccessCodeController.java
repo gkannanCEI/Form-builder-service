@@ -71,7 +71,7 @@ public class AccessCodeController {
 
             Optional<Form> form = rawFormId == null
                     ? Optional.empty()
-                    : forms.findById(parseUuid(rawFormId.toString()));
+                    : forms.findById(parseFormId(rawFormId.toString()));
             if (form.isEmpty()) {
                 return message(HttpStatus.NOT_FOUND, "Form not found");
             }
@@ -173,11 +173,11 @@ public class AccessCodeController {
         return f;
     }
 
-    private static UUID parseUuid(String value) {
+    private static Long parseFormId(String value) {
         try {
-            return UUID.fromString(value);
+            return Long.valueOf(value.trim());
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("invalid input syntax for type uuid: \"" + value + "\"");
+            throw new IllegalArgumentException("invalid form id: \"" + value + "\"");
         }
     }
 

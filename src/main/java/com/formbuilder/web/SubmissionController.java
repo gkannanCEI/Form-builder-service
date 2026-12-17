@@ -50,13 +50,13 @@ public class SubmissionController {
 
     /** GET /api/submissions/:formId (auth, form owner only). */
     @GetMapping("/api/submissions/{formId}")
-    public ResponseEntity<List<Submission>> list(@PathVariable("formId") UUID formId, CurrentUser user) {
+    public ResponseEntity<List<Submission>> list(@PathVariable("formId") Long formId, CurrentUser user) {
         return ResponseEntity.ok(submissionService.getSubmissions(formId, user.id()));
     }
 
     /** GET /api/submissions/export/:formId (auth, form owner only): ZIP with xlsx + uploaded files. */
     @GetMapping("/api/submissions/export/{formId}")
-    public ResponseEntity<byte[]> export(@PathVariable("formId") UUID formId, CurrentUser user) throws Exception {
+    public ResponseEntity<byte[]> export(@PathVariable("formId") Long formId, CurrentUser user) throws Exception {
         SubmissionExportService.ExportResult result = submissionService.exportSubmissions(formId, user.id());
         return ResponseEntity.ok()
                 .contentType(org.springframework.http.MediaType.parseMediaType("application/zip"))

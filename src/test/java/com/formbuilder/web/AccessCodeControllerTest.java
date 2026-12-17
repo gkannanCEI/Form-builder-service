@@ -126,7 +126,7 @@ class AccessCodeControllerTest {
                 .andExpect(jsonPath("$.message").value("Unauthorized"));
 
         mockMvc.perform(post("/api/access-codes").contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("formId", UUID.randomUUID().toString())))
+                        .content(objectMapper.writeValueAsString(Map.of("formId", "999999")))
                         .header("Authorization", bearer(2002L)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Form not found"));
@@ -144,7 +144,7 @@ class AccessCodeControllerTest {
 
         AccessCode expired = new AccessCode();
         expired.setCode("EXP-" + UUID.randomUUID());
-        expired.setFormId(UUID.randomUUID());
+        expired.setFormId(999999L);
         expired.setExpiresAt(Instant.now().minusSeconds(60));
         accessCodes.save(expired);
         mockMvc.perform(get("/api/access-codes/" + expired.getCode()))
@@ -153,7 +153,7 @@ class AccessCodeControllerTest {
 
         AccessCode orphan = new AccessCode();
         orphan.setCode("ORPH-" + UUID.randomUUID());
-        orphan.setFormId(UUID.randomUUID());
+        orphan.setFormId(999999L);
         accessCodes.save(orphan);
         mockMvc.perform(get("/api/access-codes/" + orphan.getCode()))
                 .andExpect(status().isNotFound())
