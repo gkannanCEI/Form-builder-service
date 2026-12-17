@@ -91,16 +91,6 @@ public class FormController {
     }
 
     /**
-     * POST /api/forms/:id/assign-round (R022)
-     */
-    @PostMapping("/api/forms/{id}/assign-round")
-    public ResponseEntity<?> assignFormToRound(@PathVariable("id") Long id, CurrentUser user, @RequestBody Map<String, Object> body) {
-        Object programRoundId = body != null ? body.get("programRoundId") : null;
-        Map<String, Object> res = formService.assignFormToRound(id, user.id(), programRoundId);
-        return ResponseEntity.ok(res);
-    }
-
-    /**
      * POST /api/forms/:id/verify-access (R018) - Public
      */
     @PostMapping("/api/forms/{id}/verify-access")
